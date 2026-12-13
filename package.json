@@ -1,0 +1,23 @@
+{
+  "name": "wind-world",
+  "version": "0.1.0",
+  "private": true,
+  "description": "风栖之境 · 可以停留的三维风景",
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "build": "npm run typecheck && vite build && node scripts/standalone.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

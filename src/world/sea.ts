@@ -1,0 +1,77 @@
+import {
+  Camera,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RepeatWrapping,
+  RGBAFormat,
+  Scene,
+  ShaderMaterial,
+  Texture,
+  WebGLRenderTarget,
+} from 'three'
+import fragmentShader from './water.frag?raw'
+
+function noiseTexture() {
+  const pixels = new Uint8Array(256 * 256 * 4)
+  let seed = 2934
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    pixels[i] = seed >>> 24
+  }
+  const texture = new DataTexture(pixels, 256, 256, RGBAFormat)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.generateMipmaps = true
+  texture.minFilter = LinearMipmapLinearFilter
+  texture.magFilter = LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
+export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement) {
+  const scene = new Scene()
+  const sky = new Texture(painting)
+  sky.needsUpdate = true
+  const mirror = new WebGLRenderTarget(1, 1)
+  const noise = noiseTexture()
+  const material = new ShaderMaterial({
+    depthWrite: false,
+    depthTest: false,
+    uniforms: {
+      uSky: { value: sky },
+      uNoise: { value: noise },
+      uMirror: { value: mirror.texture },
+      uTime: { value: 0 },
+      uViewToWorld: { value: camera.matrixWorld },
+      uClipToView: { value: camera.projectionMatrixInverse },
+    },
+    vertexShader: `
+      varying vec2 vScreen;
+      void main() {
+        vScreen = uv;
+        gl_Position = vec4(position.xy, 0., 1.);
+      }`,
+    fragmentShader,
+  })
+  const plane = new Mesh(new PlaneGeometry(2, 2), material)
+  plane.frustumCulled = false
+  scene.add(plane)
+  return {
+    scene,
+    mirror,
+    update(time: number, view: Camera) {
+      view.updateMatrixWorld()
+      material.uniforms.uTime.value = time
+    },
+    dispose() {
+      plane.geometry.dispose()
+      material.dispose()
+      mirror.dispose()
+      sky.dispose()
+      noise.dispose()
+    },
+  }
+}
