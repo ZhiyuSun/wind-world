@@ -74,6 +74,6 @@ npm run build
 
 ## 继续创作
 
-[创作愿景](VISION.md) · [美术与声音](ART_DIRECTION.md) · [技术架构](ARCHITECTURE.md) · [路线图](ROADMAP.md) · [当前进度](PROGRESS.md) · [协作约定](AGENTS.md)
+[接手项目](HANDOFF.md) · [创作愿景](VISION.md) · [美术与声音](ART_DIRECTION.md) · [技术架构](ARCHITECTURE.md) · [路线图](ROADMAP.md) · [当前进度](PROGRESS.md) · [协作约定](AGENTS.md)
 
 场景以 TypeScript、Three.js、GLSL 和 Web Audio 实现，使用 Vite 构建。《初晴》天空沿用本项目早期制作的 AI 辅助绘景。船、旗、海鸟和帆布图案由程序生成，海浪声在浏览器内合成。当前版本无需 Blender 或后端服务。
