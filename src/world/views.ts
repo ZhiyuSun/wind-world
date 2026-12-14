@@ -1,4 +1,6 @@
-import { Vector3 } from 'three'
+import type { Flight } from './flight.ts'
+import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
+import { Vector3, MathUtils } from 'three'
 import { archReef } from './waters.ts'
 import { whalePath } from './whales.ts'
 import { excursions } from './flight.ts'
@@ -95,6 +97,50 @@ export function breachFrame(
   eye.y += mix * 3.1
   const range = eye.distanceTo(leader)
   if (range < 28 + narrow * 23)
-    eye.addScaledVector(separation.subVectors(eye, leader).normalize(), (28 + narrow * 23 - range) * mix)
+    eye.addScaledVector(
+      separation.subVectors(eye, leader).normalize(),
+      (28 + narrow * 23 - range) * mix,
+    )
   target.lerp(leader, mix * (0.72 + 0.34 * narrow))
+}
+
+// Only the stamped page and a shared postcard can open this private lookout.
+export const isletView = shotNames.length
+export function isletFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const narrow = MathUtils.clamp((1.5 - aspect) / 1.04, 0, 1)
+  const a = -0.29 + 0.23 * Math.sin(0.106 * t)
+  const r = 55 + 23 * narrow + 30 * Math.max(0, 0.46 / aspect - 1)
+  eye.set(
+    islet.x + Math.sin(a) * r,
+    14 + 3 * narrow + 1.5 * Math.sin(t * 0.2),
+    islet.z + Math.cos(a) * r,
+  )
+  target.set(islet.x, 11.6, islet.z)
+  return 49 + 12 * narrow
+}
+
+// Widen the chase shot as the paper plane approaches the kite. Fade out
+// behind the wing, so the pilot always keeps control of the heading.
+const kiteFocus = new Vector3()
+export function kiteFrame(f: Flight, aspect: number, heading: number, eye: Vector3, target: Vector3) {
+  const dx = target.x - islet.x,
+    dz = target.z - islet.z
+  if (Math.abs(dx) > 65 || Math.abs(dz) > 65 || target.y > 52) return
+  const u = gust(f.ringing)
+  kiteFocus.set(
+    islet.x + kiteX(f.clock) + f.driftX * u,
+    kiteY(f.clock) + 1.6 * u,
+    kiteZ + islet.z + f.driftZ * u,
+  )
+  const distance = kiteFocus.distanceTo(target)
+  const forward =
+    (kiteFocus.x - target.x) * Math.sin(heading) - (kiteFocus.z - target.z) * Math.cos(heading)
+  const narrow = MathUtils.clamp((1 - aspect) * 1.9, 0, 1)
+  const mix = (1 - MathUtils.smoothstep(distance, 12, 48)) * MathUtils.smoothstep(forward, -22, 1)
+  if (!mix) return
+  const pull = mix * (6 + 6 * narrow)
+  eye.x -= Math.sin(heading) * pull
+  eye.z += Math.cos(heading) * pull
+  eye.y += mix * 3.3
+  target.lerp(kiteFocus, 0.35 * mix)
 }

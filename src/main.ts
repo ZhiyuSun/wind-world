@@ -2,8 +2,9 @@ import { timePanel } from './ui/time.ts'
 import { lighting } from './world/daylight.ts'
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
-import { shotNames as shots, whaleView, reefView } from './world/views.ts'
+import { isletView, shotNames as regularShots, whaleView, reefView } from './world/views.ts'
 import {
+  excursions,
   advanceFlight,
   observeLight,
   bearing,
@@ -35,6 +36,7 @@ const events = new AbortController()
 const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const journal = journalUI(canvas, on)
+const shots = [...regularShots, excursions.islet.name]
 const time = timePanel(on, () => {
   bay?.setHour(time.clock.hour)
   request()
@@ -42,7 +44,14 @@ const time = timePanel(on, () => {
 const pausedNow = () => paused || postcard.open || journal.dialog.open
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
-  shot = locationView === 'whales' ? whaleView : locationView === 'reef' ? reefView : 0,
+  shot =
+    locationView === 'islet'
+      ? isletView
+      : locationView === 'whales'
+        ? whaleView
+        : locationView === 'reef'
+          ? reefView
+          : 0,
   elapsed = 0,
   last = 0,
   raf = 0,
@@ -133,32 +142,39 @@ function refreshFlight() {
   handoff.classList.remove('show')
   if (!active) return
   const dest = destination(flight)
+  const overIsland =
+    flight.island && flight.nearIsland && flight.mode === 'manual' && flight.course === 'bay'
   const bayRoute = flight.course === 'bay'
-  get('place').textContent = dest?.name ?? '自由飞行'
-  get('progress').textContent = !bayRoute
-    ? '风的邀请　·　自由探索'
-    : flight.visited < route.length
-      ? '海风来信　0' + (flight.visited + 1) + ' / 03'
-      : '海风来信　·　已送达'
+  get('place').textContent = overIsland ? excursions.islet.name : (dest?.name ?? '自由飞行')
+  get('progress').textContent = overIsland
+    ? '地图之外　·　自由探索'
+    : !bayRoute
+      ? '风的邀请　·　自由探索'
+      : flight.visited < route.length
+        ? '海风来信　0' + (flight.visited + 1) + ' / 03'
+        : '海风来信　·　已送达'
   for (const id of ['sky', 'ocean', 'arch'])
     get(id).setAttribute('aria-pressed', String(flight.course === id))
   get('bayRoute').hidden = bayRoute && !dest
   guide.textContent = flight.mode === 'guide' ? '接管飞行' : '自动领航'
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
-  compass.hidden = !dest
-  range.hidden = !dest
+  compass.hidden = range.hidden = !dest || overIsland
   if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
   else if (flight.passage) hint.textContent = '沿着风的方向，穿过石门'
+  else if (overIsland)
+    hint.textContent = flight.ringing < 0 ? '拉高一点，试着和黄风筝并肩飞' : '风铃还在响。去手记看看吧'
   else if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
   else if (flight.mode === 'guide') hint.textContent = '正在领航，拖动或按方向键随时接管'
   else if (flight.metGulls && flight.escort > 0) hint.textContent = '海鸥正在陪你飞'
   else if (!bayRoute)
     hint.textContent =
-      flight.course === 'sky'
-        ? '向上拉升，试着飞过云层'
-        : flight.course === 'arch'
-          ? '低飞，对准石门下的亮光'
-          : '靠近海面，留意鲸的呼吸'
+      flight.course === 'islet'
+        ? '朝着风筝的方向飞'
+        : flight.course === 'sky'
+          ? '向上拉升，试着飞过云层'
+          : flight.course === 'arch'
+            ? '低飞，对准石门下的亮光'
+            : '靠近海面，留意鲸的呼吸'
   else if (flight.balloons || flight.whales) hint.textContent = '继续随风飞，想回家时点「回海湾」'
   else if (flight.visited > 0 && !flight.metGulls) hint.textContent = '向下拖动，试试贴海滑翔两秒'
   else hint.textContent = '拖动或用方向键转向、升降'
@@ -189,10 +205,17 @@ function tick(dt: number) {
     clouds,
     whales,
     balloons,
+    island,
+    ringing,
+    kiteSeen,
+    nearIsland,
   } = flight
   advanceFlight(flight, dt, pilot.turn(), pilot.lift())
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
+    nearIsland !== flight.nearIsland ||
+    island !== flight.island ||
+    (ringing < 0 && flight.ringing >= 0) ||
     mode !== flight.mode ||
     visited !== flight.visited ||
     course !== flight.course ||
@@ -205,6 +228,16 @@ function tick(dt: number) {
     refreshFlight()
   else updateCompass()
   const visible = !world.classList.contains('quiet')
+  if (!kiteSeen && flight.kiteSeen && !flight.island && visible && flight.mode === 'manual')
+    notice('海那边，有只黄风筝。')
+  if (!island && flight.island) {
+    sound.chime(8)
+    if (visible) notice('风铃屿　·　风从屋檐下穿过。')
+  }
+  if (ringing < 0 && flight.ringing >= 0) {
+    sound.chime(9)
+    if (visible) notice('叮——风筝借走了你的一阵风。')
+  }
   if (!wind && flight.wind > 0) sound.chime(6)
   if (breach < 0 && flight.breach >= 0) sound.chime(7)
   if (!escort && flight.escort > 0) {
@@ -272,15 +305,22 @@ function move() {
   request()
 }
 function updateShot(delta: number) {
-  shot = (shot + delta + shots.length) % shots.length
+  const count = journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
+  shot = (shot + delta + count) % count
   get('shot').textContent = shots[shot]
   get('launchText').textContent = shot >= reefView ? '从这里起飞' : '乘风起飞'
   get('launch').title = get('launchText').textContent + ' · Enter'
   get('chapterName').textContent = shot >= reefView ? shots[shot] : '初晴海湾'
   get('chapterTag').textContent =
-    shot === reefView ? 'ECHO ARCH' : shot === whaleView ? 'WHALE SOUND' : 'BAY OF FIRST LIGHT'
+    shot === isletView
+      ? 'WIND CHIME ISLE'
+      : shot === reefView
+        ? 'ECHO ARCH'
+        : shot === whaleView
+          ? 'WHALE SOUND'
+          : 'BAY OF FIRST LIGHT'
   get('steps').replaceChildren(
-    ...shots.map((_, i) => {
+    ...shots.slice(0, count).map((_, i) => {
       const dash = document.createElement('i')
       if (shot === i) dash.className = 'current'
       return dash
@@ -298,7 +338,8 @@ function hide() {
 function launch() {
   if (flying()) return
   pilot.clear()
-  if (shot >= reefView) launchNear(flight, shot === reefView ? 'arch' : 'ocean')
+  if (shot >= reefView)
+    launchNear(flight, shot === isletView ? 'islet' : shot === reefView ? 'arch' : 'ocean')
   else enterFlight(flight, motion.matches)
   paused = false
   last = 0
@@ -346,8 +387,22 @@ const actions: Record<string, () => void> = {
     pilot.clear()
     notice('')
     time.close()
+    get('revisit').textContent = flying() ? (flight.nearIsland ? '继续飞行' : '领航回岛') : '去岛边观景'
     journal.open()
     last = 0
+  },
+  revisit() {
+    if (!journal.foundIsland()) return
+    journal.dialog.close()
+    if (flying() && flight.nearIsland) {
+      if (paused) actions.pause()
+      return
+    }
+    if (flying()) choose('islet')
+    else {
+      shot = isletView
+      updateShot(0)
+    }
   },
   letter: readLetter,
   arch: () => choose('arch'),

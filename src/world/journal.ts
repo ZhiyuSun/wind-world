@@ -74,6 +74,18 @@ export const pages = {
     '还没认出屋顶，先认出了那扇亮着的窗。',
     'M14 32l3-16h6l3 16H14 M14 16h12 M16 16v-5h8v5 M14 11l6-4 6 4 M7 12l6 2-6 3m26-5-6 2 6 3 M17 24h7',
   ],
+  islet: [
+    '风铃屿',
+    '足迹',
+    '地图上只画了海。飞近了才看清，黄风筝的线拴在一截旧木桩上。',
+    'M6 30q4-3 7 0t7 0t7 0t7 0 M10 26l2-6 6-4 6 4v6Z M16 26v-4h3v4 M23 11l5-3 4 5-6 5Z M26 18q3 3 1 6',
+  ],
+  chime: [
+    '借你一阵风',
+    '奇遇',
+    '和黄风筝擦肩时，下面的风铃响了。我飞出去好远，还听得见最后一声。',
+    'M10 22q4-2 4-8a6 6 0 0 1 12 0q0 6 4 8Z M20 22v5l-3 4 5 1 1-5Z M10 13q-3 3 0 6 M30 13q3 3 0 6',
+  ],
   leap: [
     '鲸跃时分',
     '奇遇',
@@ -111,6 +123,10 @@ export function reached(f: Flight, id: Page) {
       return f.sawSunset
     case 'beacon':
       return f.nightReturn
+    case 'islet':
+      return f.island
+    case 'chime':
+      return f.ringing >= 0.84
     case 'leap':
       return f.sawLeap
   }
@@ -120,7 +136,11 @@ export function parsePage(id: Page, raw: string | null): RecordPage | undefined 
   if (!raw) return
   try {
     const row = JSON.parse(raw)
-    if (row?.id !== id || typeof row.time !== 'number' || !Number.isFinite(new Date(row.time).valueOf()))
+    if (
+      row?.id !== id ||
+      typeof row.time !== 'number' ||
+      !Number.isFinite(new Date(row.time).valueOf())
+    )
       return
     const note = typeof row.note === 'string' ? row.note.slice(0, 80) : ''
     const photo =

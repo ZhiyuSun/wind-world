@@ -1,6 +1,7 @@
+import { createWindIslet } from './windIslet.ts'
 import { Group, MathUtils, Vector3 } from 'three'
 import { parts, type Point } from './geometry.ts'
-import { excursions } from './flight.ts'
+import { excursions, type Flight } from './flight.ts'
 import { createPod } from './whales.ts'
 import { createReefs } from './reefs.ts'
 
@@ -78,6 +79,8 @@ function aerostat(ship: boolean, ink: number) {
 export function createHorizon() {
   const group = new Group(),
     sky = new Group()
+  const island = createWindIslet()
+  group.add(island.group)
   const podAtSea = createPod()
   const ships = [aerostat(true, vermilion), aerostat(false, 0xe9a137), aerostat(false, 0x138795)]
   ships.forEach((ship) => {
@@ -100,7 +103,15 @@ export function createHorizon() {
     group,
     materials: reefs.materials,
     dispose: reefs.dispose,
-    update(t: number, eye: Vector3, swimTime = t, breach = -1) {
+    update(t: number, eye: Vector3, swimTime = t, breach = -1, lamps = 0, flight?: Flight) {
+      island.update(
+        flight?.clock ?? t,
+        eye,
+        lamps,
+        flight?.ringing ?? -1,
+        flight?.driftX,
+        flight?.driftZ,
+      )
       reefs.update(t, eye)
       sky.visible = eye.y > 36 && eye.distanceTo(sky.position) < 475
       ships.forEach((ship, i) => {

@@ -13,7 +13,12 @@ export function writeLetter(f: Flight, reply = ''): Letter {
     ? '「' + reply + '」'
     : '我没舍得改，就把那页纸折成了飞机。你看左边翅膀，那个红圈还在呢。'
   let memory: string
-  if (f.nightReturn)
+  if (f.ringing >= 0)
+    memory =
+      '刚才那一阵铃声，是你碰到风筝了吗？我把贴在玻璃上的耳朵换了个边，想听听长大以后的我，会不会也在那头笑。'
+  else if (f.island)
+    memory = '黄风筝还在呀。我放学得回家吃饭，就把线拴在木桩上了。第二天刮大风，我还以为它早就飞走了。'
+  else if (f.nightReturn)
     memory = '你看见塔下那扇小窗了吗？我本来只想等到天黑。后来每次灯扫过海面，我都想，再等它转一圈吧。'
   else if (f.sawSunset)
     memory = '刚才太阳快碰到海了，你还在往前飞。我趴在窗台上，用手指比了比，差一点就能把你们一起捏住。'

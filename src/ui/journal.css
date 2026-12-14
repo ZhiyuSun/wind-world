@@ -340,3 +340,17 @@
     height: 38px;
   }
 }
+
+#revisit {
+  float: right;
+  margin: 0 0 5px 8px;
+  padding: 6px 12px;
+  border: 1px solid #ad4a3266;
+  border-radius: 20px;
+  color: var(--rust);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+#revisit:hover {
+  background: #f6e6cc;
+}

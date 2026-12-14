@@ -1,3 +1,4 @@
+import { islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import type { Lighting } from './daylight.ts'
 import { alignGate, archPoint, approachPoint, depth, flyGate, gate, inbound, lateral } from './arch.ts'
 import { archReef, reefAt, spacing } from './waters.ts'
@@ -6,9 +7,17 @@ import { archReef, reefAt, spacing } from './waters.ts'
 export const route = [
   { name: '白帆浅滩', x: -4, z: -47, radius: 15, height: 6, memory: '白帆下，海鸟正顺着浪尖回家。' },
   { name: '风车岛', x: 63, z: -92, radius: 25, height: 22, memory: '风车转过一圈，远处的灯塔在等你。' },
-  { name: '归航灯塔', x: -51, z: -18, radius: 31, height: 33, memory: '灯亮了。灯塔下有一封给你的信。' },
+  {
+    name: '归航灯塔',
+    x: -51,
+    z: -18,
+    radius: 31,
+    height: 33,
+    memory: '灯亮了。灯塔下有一封给你的信。',
+  },
 ] as const
 export const excursions = {
+  islet,
   arch: gate,
   sky: { name: '云上邮船', x: 25, z: -224, height: 122, radius: 40 },
   ocean: { name: '鲸息海峡', x: 77, z: -446, height: 13, radius: 61 },
@@ -54,6 +63,12 @@ export function createFlight() {
     sawSunset: false,
     leftHarbour: false,
     nightReturn: false,
+    island: false,
+    nearIsland: false,
+    ringing: -1,
+    driftX: 0,
+    driftZ: 0,
+    kiteSeen: false,
   }
 }
 export type Flight = ReturnType<typeof createFlight>
@@ -75,15 +90,16 @@ export function enterFlight(f: Flight, skip = false) {
     f.heading += bearing(f, route[0])
   }
 }
-export function launchNear(f: Flight, course: 'arch' | 'ocean') {
+export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet') {
   enterFlight(f, true)
   if (course === 'arch') Object.assign(f, archPoint(57), { y: 12, heading: inbound })
+  else if (course === 'islet') Object.assign(f, { x: islet.x + 10, y: 17, z: islet.z + 90, heading: 0 })
   else Object.assign(f, { x: excursions.ocean.x, y: 13, z: excursions.ocean.z + 78, heading: 0 })
   f.departed = false
   f.bank = 0
   f.clock = 8
   f.swimOffset = 10
-  navigate(f, course)
+  if (course !== 'islet') navigate(f, course)
   f.archApproach = false
 }
 
@@ -108,6 +124,8 @@ export function toggleGuide(f: Flight) {
 
 // Clearance ramps extend beyond the silhouettes, including the follow camera.
 const obstacles = [
+  [islet.x, islet.z, 11, 21, 0.59],
+  [islet.x - 4, islet.z - 2, 19, 12, 0.59],
   [-51, -18, 33, 7, 0.72],
   [-51, -18, 24, 22, 0.75],
   [63, -92, 26, 12, 0.78],
@@ -159,6 +177,35 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
   f.wind = Math.max(0, f.wind - dt)
   if (f.breach >= 0) f.breach += dt
   if (f.breach >= 2.22) f.sawLeap = true
+  const islandRange = Math.hypot(f.x - islet.x, f.z - islet.z)
+  f.nearIsland = islandRange < 78 && f.y < 45 && (islandRange < 30 || Math.abs(bearing(f, islet)) < 1.4)
+  if (f.ringing >= 0) f.ringing += dt
+  if (islandRange < 155 && islandRange > 95 && f.y < 39 && Math.abs(bearing(f, islet)) < 0.42)
+    f.kiteSeen = true
+  if (
+    islandRange < islet.radius &&
+    f.y < 44 &&
+    (Math.abs(bearing(f, islet)) < 0.7 || islandRange < 30)
+  ) {
+    f.island = true
+    if (f.course === 'islet') {
+      f.course = 'bay'
+      f.mode = 'manual'
+    }
+  }
+  if (
+    islandRange < 30 &&
+    f.ringing < 0 &&
+    Math.hypot(f.x - islet.x - kiteX(f.clock), f.z - islet.z - kiteZ, f.y - kiteY(f.clock)) < 8.5
+  ) {
+    f.ringing = 0
+    const c = Math.cos(f.heading),
+      s = Math.sin(f.heading)
+    const side = (islet.x + kiteX(f.clock) - f.x) * c + (islet.z + kiteZ - f.z) * s
+    const swing = (side < 0 ? -1 : 1) * Math.max(0, 5.6 - Math.abs(side))
+    f.driftX = c * swing
+    f.driftZ = s * swing
+  }
   const target = destination(f)
   const guided = f.mode !== 'manual'
   if (guided && target) {
@@ -190,7 +237,13 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
   const seaRange = Math.hypot(f.x - ocean.x, f.z - ocean.z, f.y - ocean.height)
   const mailRange = Math.hypot(f.x - sky.x, f.z - sky.z + 47, f.y - sky.height)
   const sightseeing = clamp(
-    (Math.min(seaRange, mailRange, f.course === 'arch' || f.passage ? archRange - 20 : Infinity) - 42) /
+    (Math.min(
+      seaRange,
+      mailRange,
+      f.y < 47 ? islandRange - 13 : Infinity,
+      f.course === 'arch' || f.passage ? archRange - 20 : Infinity,
+    ) -
+      42) /
       90,
     0,
     1,

@@ -72,13 +72,18 @@ export function createSound() {
         [74, 81, 85, 90],
         [69, 76, 81, 83, 88],
         [45, 52, 57, 62, 66, 69, 73, 76, 74, 69, 64, 66, 62],
+        [90, 97, 93],
+        [93, 100, 102, 97, 90, 95, 97, 88],
       ]
       motifs[index].forEach((note, i) => {
-        const start = ctx.currentTime + i * (index === 7 ? 0.34 : 0.235)
+        const start =
+          ctx.currentTime +
+          i * (index === 7 ? 0.34 : index >= 8 ? 0.285 : 0.235) +
+          (index >= 8 ? 0.092 * Math.sin(i * 2) : 0)
         for (const [ratio, amount] of [
-          [1, 0.105],
-          [2.01, 0.019],
-          [3.98, 0.007],
+          [1, index >= 8 ? 0.046 : 0.105],
+          [index >= 8 ? 2.68 : 2.01, index >= 8 ? 0.005 : 0.019],
+          [3.98, index >= 8 ? 0.001 : 0.007],
         ]) {
           const tone = ctx.createOscillator(),
             env = ctx.createGain()

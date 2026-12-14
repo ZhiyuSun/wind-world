@@ -66,6 +66,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     photo.src = selected?.photo ?? byId<HTMLImageElement>('painting').src
     photo.alt = selected?.photo ? name + '的飞行照片' : '初晴海湾的云'
     seal.innerHTML = stamp(selected?.id ?? 'departure')
+    byId('revisit').hidden = selected?.id !== 'islet' && selected?.id !== 'chime'
     note.hidden = !selected
     note.value = selected?.note ?? ''
     for (const [j, b] of Array.from(list.children).entries())
@@ -123,6 +124,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
   return {
     dialog,
     open,
+    foundIsland: () => journal.records.has('islet'),
     record(f: Flight) {
       // Frame the stone silhouette on entry, but only file it after the exit.
       if (f.inside && !doorway && !journal.records.has('wind') && depth(f) * f.passage < 3.3)
