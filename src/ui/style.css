@@ -45,14 +45,9 @@ canvas:active {
 }
 .shade {
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    #052e6044,
-    transparent 23%,
-    transparent 65%,
-    #062e4859 92%,
-    #05233780
-  );
+  background:
+    radial-gradient(ellipse 49% 38% at 7% 94%, #03253d79, transparent),
+    linear-gradient(to bottom, #052e6044, transparent 23%, transparent 65%, #062e4859 92%, #05233780);
 }
 .hud {
   position: absolute;
@@ -299,4 +294,261 @@ noscript {
   * {
     transition: none !important;
   }
+}
+
+/* Bay and flight controls share the same frame, leaving the horizon clear. */
+#launch {
+  margin: clamp(15px, 3.4vh, 32px) 0 0;
+  padding: 0 24px;
+  display: flex;
+  gap: 13px;
+  height: 54px;
+  background: #fff5dc;
+  color: #133956;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  border-radius: 40px;
+  pointer-events: auto;
+  box-shadow: 0 5px 18px #112e472d;
+  transition:
+    transform 0.26s,
+    background 0.26s;
+}
+#launch svg:first-child {
+  width: 26px;
+}
+#launch svg:last-child {
+  width: 18px;
+  margin-left: 6px;
+}
+#launch:enabled:hover {
+  background: white;
+  transform: translateY(-2px);
+}
+#launch:disabled {
+  opacity: 0.55;
+}
+#flight {
+  text-shadow: 0 2px 12px #002844ad;
+}
+.mission,
+.destination {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#compass {
+  width: 45px;
+  flex-shrink: 0;
+}
+#progress {
+  font-size: 11px;
+  letter-spacing: 0.21em;
+  font-weight: 600;
+  color: #fff0c8;
+}
+.destination {
+  gap: 11px;
+  margin-top: 1px;
+}
+#place {
+  font:
+    600 24px/1.4 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.15em;
+}
+#range {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  font-size: 13px;
+}
+#hint {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  margin-top: 10px;
+}
+.travel > .flightBtn {
+  padding: 0 19px;
+  width: auto;
+  letter-spacing: 0.08em;
+  font-size: 14px;
+}
+#guide[aria-pressed='true'],
+#letter {
+  background: #fff2d5;
+  color: #153956;
+}
+#handoff {
+  position: absolute;
+  top: 23%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font:
+    500 clamp(21px, 2.4vw, 40px)/1.45 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.2em;
+  text-shadow:
+    0 1px 4px #12335588,
+    0 4px 20px #133858b0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.65s;
+}
+#handoff.show {
+  opacity: 1;
+}
+.quiet #handoff.show {
+  opacity: 0;
+}
+#stick,
+#stick i {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#stick {
+  background: #073d5944;
+  width: 104px;
+  height: 104px;
+  border: 1px solid #fffc;
+  transform: translate(-50%, -50%);
+}
+#stick i {
+  background: #fff5dc;
+  width: 26px;
+  height: 26px;
+  left: 38px;
+  top: 38px;
+}
+#postcard {
+  width: min(434px, 91vw);
+  max-height: 90dvh;
+  color: #284353;
+  background: #fff8e8;
+  border: none;
+  border-radius: 5px;
+  padding: clamp(22px, 4vw, 40px);
+  box-shadow: 0 20px 70px #00202c44;
+  font:
+    500 clamp(14px, 2vw, 16px)/1.95 'Songti SC',
+    'STSong',
+    serif;
+}
+#postcard::backdrop {
+  background: #00233870;
+  backdrop-filter: blur(6px);
+}
+.postmark {
+  position: absolute;
+  right: 6%;
+  top: 4.5%;
+  width: 17%;
+  color: #c14b35;
+  transform: rotate(14deg);
+}
+#postcard small {
+  color: #a14432;
+  letter-spacing: 0.14em;
+  font-size: 12px;
+}
+#postcard h2 {
+  font-size: 1.27em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  margin: 1.25em 0 0.6em;
+}
+#postcard p {
+  margin: 0.8em 0;
+}
+#postcard .signature {
+  text-align: right;
+  letter-spacing: 0.16em;
+  margin: 1.4em 0;
+}
+#postcard button {
+  margin: auto;
+  background: #174c5c;
+  color: #fff8e8;
+  font: 500 14px/1.4 system-ui;
+  padding: 12px 28px;
+  border-radius: 32px;
+  letter-spacing: 0.14em;
+}
+@media (max-width: 680px), (max-height: 475px) {
+  #launch {
+    height: 45px;
+    font-size: 14px;
+    padding: 0 18px;
+    gap: 9px;
+  }
+  .travel > .flightBtn {
+    padding: 0 13px;
+    font-size: 13px;
+  }
+  #place {
+    font-size: 20px;
+  }
+  #hint {
+    font-size: 12px;
+  }
+  #compass {
+    width: 39px;
+  }
+}
+@media (max-width: 520px) {
+  footer {
+    gap: 18px;
+  }
+  #launch {
+    margin-top: 14px;
+  }
+  #back {
+    margin-right: auto;
+  }
+  #flight {
+    width: 100%;
+  }
+  #hint {
+    margin-top: 6px;
+  }
+  .chapter span {
+    margin-bottom: 5px;
+  }
+  #world.hasLetter .brand div {
+    display: none;
+  }
+}
+@media (max-width: 364px) {
+  .brand div {
+    display: none;
+  }
+  .controls {
+    gap: 5px;
+  }
+  .travel > .flightBtn {
+    padding: 0 10px;
+  }
+}
+@media (max-height: 480px) {
+  .chapter span {
+    display: none;
+  }
+  #launch {
+    margin-top: 9px;
+  }
+  footer {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #hint {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+
+.quiet #stick {
+  visibility: hidden;
 }

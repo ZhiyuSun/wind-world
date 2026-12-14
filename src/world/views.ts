@@ -23,3 +23,14 @@ export function framing(i: number, aspect: number) {
 export function pixelRatio(width: number, height: number, device: number) {
   return Math.min(device, 2, Math.sqrt(2_800_000 / Math.max(1, width * height)))
 }
+
+export const outlook = '海风邮局'
+export function vista(aspect: number) {
+  const narrow = Math.max(0, Math.min(1, (1.4 - aspect) / 0.94))
+  return {
+    eye: [-27 + 1.2 * narrow, 21 + 2 * narrow, 38 + 6 * narrow] as const,
+    target: [-26 - 3.4 * narrow, 14.2, -16] as const,
+    fov: 49 + narrow * 9,
+  }
+}
+export const follow = { distance: 8.2, height: 2.32, fov: 57 }

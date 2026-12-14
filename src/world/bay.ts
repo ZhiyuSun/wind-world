@@ -1,30 +1,43 @@
-import { MathUtils, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { FogExp2, Group, MathUtils, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { createSea } from './sea.ts'
 import { createFleet, createFlock } from './sailing.ts'
-import { framing, pixelRatio, wrapView } from './views.ts'
+import { createIslands } from './islands.ts'
+import { createGlider } from './glider.ts'
+import { follow, framing, pixelRatio, views, vista } from './views.ts'
+import { clearance, type Flight } from './flight.ts'
 
 export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.autoClear = false
   renderer.setClearColor(0x000000, 0)
-  const camera = new PerspectiveCamera(43, 1, 0.1, 400)
+  const camera = new PerspectiveCamera(49, 1, 0.1, 500)
   const sea = createSea(camera, sky)
   const scene = new Scene()
-  const fleet = createFleet()
-  const flock = createFlock()
-  scene.add(fleet.group, flock.group)
-
-  const position = new Vector3()
-  const target = new Vector3()
-  const look = new Vector3()
+  scene.fog = new FogExp2(0xb1e6fb, 0.0058)
+  const fleet = createFleet(),
+    flock = createFlock()
+  const islands = createIslands(),
+    glider = createGlider()
+  const coast = new Group()
+  coast.add(fleet.group, islands.town, islands.mill)
+  scene.add(coast, flock.group, glider.group)
+  const position = new Vector3(),
+    target = new Vector3(),
+    look = new Vector3()
+  const chase = new Vector3(),
+    focus = new Vector3()
   let index = 0
-  let frame = framing(0, 1)
+  const shot = () => (index === 0 ? vista(camera.aspect) : framing(index - 1, camera.aspect))
+  let frame = shot()
   let yaw = 0,
     pitch = 0,
     zoom = 1
   let aimX = 0,
     aimY = 0,
     aimZoom = 1
+  let cameraHeading = 0,
+    tailing = false
+  let lit = false
 
   function resize() {
     const w = Math.max(1, canvas.clientWidth)
@@ -33,18 +46,18 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     renderer.setPixelRatio(dpr)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    frame = framing(index, camera.aspect)
+    frame = shot()
     sea.mirror.setSize(Math.ceil(w * dpr * 0.54), Math.ceil(h * dpr * 0.54))
   }
 
   function setView(id: number) {
-    index = wrapView(id)
-    frame = framing(index, camera.aspect)
+    index = MathUtils.euclideanModulo(id, views.length + 1)
+    frame = shot()
     aimX = aimY = 0
     aimZoom = 1
   }
 
-  function draw(t: number, dt: number, snap = false) {
+  function viewpoint(t: number, dt: number, snap: boolean) {
     const ease = snap ? 1 : 1 - Math.exp(-dt * 3.1)
     const input = snap ? 1 : 1 - Math.exp(-dt * 10)
     position.lerp(look.fromArray(frame.eye), ease)
@@ -54,25 +67,61 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     pitch = MathUtils.lerp(pitch, aimY, input)
     zoom = MathUtils.lerp(zoom, aimZoom, input)
     camera.zoom = zoom * Math.max(1, camera.aspect / 2.38)
-    camera.updateProjectionMatrix()
     camera.position.copy(position)
-    camera.position.x += 0.66 * Math.sin(t * 0.17)
+    camera.position.x += 0.52 * Math.sin(t * 0.17)
     camera.position.y += 0.105 * Math.sin(t * 0.56)
     camera.lookAt(target)
     camera.rotateY(yaw)
     camera.rotateX(pitch)
+    tailing = false
+  }
+
+  function chaseCamera(f: Flight, dt: number) {
+    if (!tailing) cameraHeading = f.clock >= 5 ? f.heading : 0
+    tailing = true
+    const u = MathUtils.smoothstep(f.clock, 0, 2.9)
+    const d = f.heading - cameraHeading
+    cameraHeading += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 6.4))
+    const h = cameraHeading
+    const dx = Math.sin(h),
+      dz = -Math.cos(h)
+    const narrow = MathUtils.clamp((1 - camera.aspect) * 1.85, 0, 1)
+    const distance = follow.distance + narrow * 3.1
+    chase.set(
+      f.x - dx * distance,
+      f.y + follow.height + narrow * 0.72 - f.pitch * 2,
+      f.z - dz * distance,
+    )
+    chase.y = Math.max(chase.y, clearance(chase.x, chase.z) + 1.4)
+    focus.set(f.x + dx * 3, f.y + 0.51 + f.pitch * 1.34, f.z + dz * 3)
+    const start = vista(camera.aspect)
+    camera.position.lerpVectors(look.fromArray(start.eye), chase, u)
+    // Keep looking close to the aircraft even during the first camera move.
+    const ratio = (start.eye[2] - f.z) / (start.eye[2] - start.target[2])
+    look.fromArray(start.eye).lerp(target.fromArray(start.target), ratio).lerp(focus, u)
+    camera.lookAt(look)
+    camera.rotateZ(f.bank * 0.085 * u)
+    camera.zoom = 1
+    camera.fov = MathUtils.lerp(start.fov, follow.fov + Math.max(0, f.speed - 7) * 1.4 + narrow * 7, u)
+  }
+
+  function draw(t: number, dt: number, f: Flight, snap = false) {
+    if (f.mode === 'ready') viewpoint(t, dt, snap)
+    else chaseCamera(f, dt)
+    camera.updateProjectionMatrix()
     sea.update(t, camera)
     fleet.update(t)
-    flock.update(t)
-
-    // Reflect only hulls and sails. Wave slopes distort this pass in water.frag.
-    flock.group.visible = false
-    fleet.group.scale.y = -1
+    flock.update(t, f)
+    islands.update(t, lit)
+    glider.update(f, t)
+    flock.group.visible = glider.group.visible = false
+    coast.scale.y = -1
     renderer.setRenderTarget(sea.mirror)
     renderer.clear()
     renderer.render(scene, camera)
-    fleet.group.scale.y = 1
+    coast.scale.y = 1
     flock.group.visible = true
+    glider.group.visible = f.mode !== 'ready' || index === 0
     renderer.setRenderTarget(null)
     renderer.clear()
     renderer.render(sea.scene, camera)
@@ -83,12 +132,15 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     resize,
     draw,
     setView,
+    light(value: boolean) {
+      lit = value
+    },
     pan(dx: number, dy: number) {
-      aimX = MathUtils.clamp(aimX + (dx * 0.0024) / zoom, -0.31, 0.31)
-      aimY = MathUtils.clamp(aimY + (dy * 0.0024) / zoom, -0.19, 0.19)
+      aimX = MathUtils.clamp(aimX + (dx * 0.0024) / zoom, -0.65, 0.65)
+      aimY = MathUtils.clamp(aimY + (dy * 0.0024) / zoom, -0.4, 0.35)
     },
     magnify(factor: number) {
-      aimZoom = MathUtils.clamp(aimZoom * factor, 0.9, 1.94)
+      aimZoom = MathUtils.clamp(aimZoom * factor, 0.82, 1.94)
     },
     dispose() {
       scene.traverse((obj) => {

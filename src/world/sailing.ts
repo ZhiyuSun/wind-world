@@ -1,64 +1,16 @@
 import {
   BufferGeometry,
-  Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
-  Vector3,
   CanvasTexture,
   SRGBColorSpace,
 } from 'three'
 
-type Point = [number, number, number]
-
-// Batch coloured parts into a single mesh. Coordinates are local to the boat.
-function parts() {
-  const vertices: number[] = []
-  const colors: number[] = []
-  function tri(a: Point, b: Point, c: Point, ink: number, light = 1) {
-    const color = new Color(ink).multiplyScalar(light)
-    vertices.push(...a, ...b, ...c)
-    for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b)
-  }
-  function quad(a: Point, b: Point, c: Point, d: Point, ink: number, light = 1) {
-    tri(a, b, c, ink, light)
-    tri(a, c, d, ink, light)
-  }
-  function beam(a: Point, b: Point, radius: number, ink: number) {
-    const axis = new Vector3(...b).sub(new Vector3(...a)).normalize()
-    const basis = Math.abs(axis.y) > 0.91 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)
-    const u = basis.cross(axis).normalize().multiplyScalar(radius)
-    const v = axis.clone().cross(u)
-    const at = (p: Point, t: number): Point =>
-      new Vector3(...p).addScaledVector(u, Math.sin(t)).addScaledVector(v, Math.cos(t)).toArray()
-    for (let i = 0; i < 6; i++) {
-      const s = (i * Math.PI) / 3,
-        e = s + Math.PI / 3
-      quad(at(a, s), at(a, e), at(b, e), at(b, s), ink, 0.81 + 0.23 * Math.cos(s))
-    }
-  }
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, ink: number) {
-    const p = (u: number, v: number, t: number): Point => [
-      x + (u * w) / 2,
-      y + (v * h) / 2,
-      z + (t * d) / 2,
-    ]
-    for (const s of [-1, 1]) {
-      quad(p(-1, -1, s), p(1, -1, s), p(1, 1, s), p(-1, 1, s), ink, s === 1 ? 0.85 : 0.61)
-      quad(p(s, -1, -1), p(s, -1, 1), p(s, 1, 1), p(s, 1, -1), ink, s === 1 ? 0.6 : 1)
-      quad(p(1, s, 1), p(-1, s, 1), p(-1, s, -1), p(1, s, -1), ink, 1.08)
-    }
-  }
-  function finish() {
-    const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-    g.setAttribute('color', new Float32BufferAttribute(colors, 3))
-    return new Mesh(g, new MeshBasicMaterial({ side: DoubleSide, vertexColors: true }))
-  }
-  return { tri, quad, beam, box, finish }
-}
+import { parts, type Point } from './geometry.ts'
+import type { Flight } from './flight.ts'
 
 function hull() {
   const { beam, box, quad, finish } = parts()
@@ -288,7 +240,7 @@ export function createFlock() {
   )
   wing.tri([0.087, 0.21, 0.78], [0.218, 0.184, 0.81], [0.317, 0.125, 0.974], 0x384d67)
   const left = wing.finish()
-  const flock = Array.from({ length: 8 }, (_, i) => {
+  const flock = Array.from({ length: 10 }, (_, i) => {
     const bird = new Group(),
       a = left.clone(),
       b = left.clone()
@@ -300,8 +252,35 @@ export function createFlock() {
   })
   return {
     group,
-    update(t: number) {
+    update(t: number, f: Flight) {
       flock.forEach(({ bird, a, b }, i) => {
+        const beat = 0.142 + 0.355 * Math.max(0, Math.sin(t * 1.1 + i))
+        a.rotation.x = beat * Math.sin(t * 4.67 + i * 1.75)
+        b.rotation.x = -a.rotation.x
+        if (i >= 8) {
+          bird.visible = f.escort > 0
+          if (!bird.visible) return
+          const s = i === 8 ? 1 : -1
+          const enter = Math.max(0, (f.escort - 9) / 3)
+          const leave = Math.max(0, (3 - f.escort) / 3)
+          const offset =
+            s * (2.42 + Math.sin(0.88 * t + i) * 0.29 + 11 * enter * enter + 24 * leave * leave)
+          const forward = 1.83 + s * 0.91 + Math.cos(0.98 * t + i) * 0.62 + 6 * leave
+          const dx = Math.sin(f.heading),
+            dz = -Math.cos(f.heading)
+          bird.position.set(
+            f.x + dx * forward - dz * offset,
+            f.y + 0.35 + 0.29 * Math.sin(t * 2 + i) + 2 * enter + 9 * leave * leave,
+            f.z + dz * forward + dx * offset,
+          )
+          bird.rotation.set(
+            f.pitch * 0.7,
+            -f.heading - Math.PI / 2 + s * (enter - leave) * 0.86,
+            f.bank * 0.6,
+            'ZXY',
+          )
+          return
+        }
         const q = 0.142 * t + i * 0.32 + 1.12
         const radius = 12 + i * 0.86
         bird.position.set(
@@ -310,9 +289,6 @@ export function createFlock() {
           -24 + radius * Math.sin(q),
         )
         bird.rotation.y = Math.PI / 2 - q
-        const beat = 0.142 + 0.355 * Math.max(0, Math.sin(t * 1.1 + i))
-        a.rotation.x = beat * Math.sin(t * 4.67 + i * 1.75)
-        b.rotation.x = -a.rotation.x
         bird.rotation.z = 0.09 * Math.sin(q)
       })
     },

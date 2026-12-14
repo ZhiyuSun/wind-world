@@ -10,14 +10,14 @@ varying vec2 vScreen;
 vec3 sky(vec3 ray) {
   float longitude = atan(ray.x, -ray.z);
   float height = atan(ray.y, length(ray.xz));
-  // Crossfade into a quieter patch of sky before the edge of the painting.
-  // Clamping longitude here would stretch the outer clouds into long streaks.
-  float s = abs(longitude) * .65;
+  // Blend two staggered copies of the painting. Edges and the atan seam
+  // fall inside the other sample, so a full turn has no stretched strip.
+  float a = longitude * .636619772 + .017 * sin(height*18. + sin(longitude*4.));
   float v = .244 + height * 1.58;
-  vec3 painted = texture2D(uSky, vec2(.5 + sign(longitude) * s, v)).rgb;
-  float edge = .32 + (s - .42) * .61;
-  vec3 extension = texture2D(uSky, vec2(edge, v)).rgb;
-  painted = mix(painted, extension, smoothstep(.40,.499,s));
+  float s = fract(a+.5)-.5;
+  vec3 painted = texture2D(uSky,vec2(s+.5,v)).rgb;
+  vec3 extension = texture2D(uSky,vec2(.40+.54*(fract(a)-.5),v)).rgb;
+  painted = mix(painted, extension, smoothstep(.35,.485,abs(s)));
   return mix(painted, vec3(.044,.254,.695),smoothstep(.88,1.015,v));
 }
 

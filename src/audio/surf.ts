@@ -56,6 +56,34 @@ export function createSound() {
       return enabled
     },
     sync,
+    chime(index: number) {
+      if (!surf || !enabled || document.hidden) return
+      const { ctx, master } = surf
+      const motifs = [
+        [62, 69, 74, 76],
+        [69, 74, 78],
+        [71, 74, 81],
+        [66, 69, 73, 76, 74],
+      ]
+      motifs[index].forEach((note, i) => {
+        const start = ctx.currentTime + i * 0.235
+        for (const [ratio, amount] of [
+          [1, 0.105],
+          [2.01, 0.019],
+          [3.98, 0.007],
+        ]) {
+          const tone = ctx.createOscillator(),
+            env = ctx.createGain()
+          tone.frequency.value = 440 * 2 ** ((note - 69) / 12) * ratio
+          env.gain.setValueAtTime(0, start)
+          env.gain.linearRampToValueAtTime(amount, start + 0.024)
+          env.gain.exponentialRampToValueAtTime(0.0001, start + 2.6 / Math.sqrt(ratio))
+          tone.connect(env).connect(master)
+          tone.start(start)
+          tone.stop(start + 2.7)
+        }
+      })
+    },
     dispose() {
       window.clearTimeout(suspendTimer)
       void surf?.ctx.close()
