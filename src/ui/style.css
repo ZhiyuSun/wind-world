@@ -552,3 +552,101 @@ noscript {
 .quiet #stick {
   visibility: hidden;
 }
+#courses {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 16px;
+  pointer-events: auto;
+  width: max-content;
+}
+#courses button {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 14px;
+  height: 38px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  background: #09375680;
+  border: 1px solid #fff6;
+  border-radius: 22px;
+  backdrop-filter: blur(10px);
+}
+#courses svg {
+  width: 17px;
+}
+#courses button[aria-pressed='true'],
+#courses button:hover {
+  background: #fff4db;
+  color: #134264;
+}
+#postcard {
+  width: min(478px, 92vw);
+  line-height: 1.77;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#postcard h2 {
+  margin: 0.9em 0 0.4em;
+}
+#postcard .signature {
+  margin: 0.8em 0;
+}
+#replyBox {
+  font: 14px/1.5 system-ui;
+  color: #a14432;
+  margin: 0 0 1em;
+  padding: 0.8em 0;
+  border-top: 1px solid #c4ac8459;
+}
+summary {
+  cursor: pointer;
+}
+#reply {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  margin: 10px 0 7px;
+  resize: vertical;
+  font:
+    16px/1.7 'Songti SC',
+    serif;
+  color: #174c5c;
+  background: #fffdf6;
+  border: 1px solid #d2be9a;
+  border-radius: 6px;
+}
+#privacy {
+  font-size: 12px;
+  color: #59685d;
+}
+#postcard :focus-visible {
+  outline: 2px solid #a14432;
+  outline-offset: 3px;
+}
+@media (max-width: 680px), (max-height: 475px) {
+  #courses {
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  #courses button {
+    padding: 0 10px;
+    font-size: 12px;
+    height: 35px;
+    gap: 4px;
+  }
+  #courses svg {
+    width: 14px;
+  }
+}
+@media (max-width: 600px) and (min-width: 521px) {
+  .travel > .flightBtn {
+    padding: 0 9px;
+  }
+  #courses button {
+    padding: 0 7px;
+  }
+  #hint {
+    max-width: 235px;
+  }
+}

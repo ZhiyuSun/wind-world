@@ -1,6 +1,7 @@
 import {
   Camera,
   DataTexture,
+  DepthTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -36,6 +37,7 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
   const sky = new Texture(painting)
   sky.needsUpdate = true
   const mirror = new WebGLRenderTarget(1, 1)
+  const coast = new WebGLRenderTarget(1, 1, { depthTexture: new DepthTexture(1, 1) })
   const noise = noiseTexture()
   const material = new ShaderMaterial({
     depthWrite: false,
@@ -44,6 +46,8 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
       uSky: { value: sky },
       uNoise: { value: noise },
       uMirror: { value: mirror.texture },
+      uCoast: { value: coast.texture },
+      uDepth: { value: coast.depthTexture },
       uTime: { value: 0 },
       uViewToWorld: { value: camera.matrixWorld },
       uClipToView: { value: camera.projectionMatrixInverse },
@@ -62,6 +66,7 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
   return {
     scene,
     mirror,
+    coast,
     update(time: number, view: Camera) {
       view.updateMatrixWorld()
       material.uniforms.uTime.value = time
@@ -70,6 +75,7 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
       plane.geometry.dispose()
       material.dispose()
       mirror.dispose()
+      coast.dispose()
       sky.dispose()
       noise.dispose()
     },

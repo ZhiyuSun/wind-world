@@ -1,0 +1,54 @@
+import type { Flight } from './flight.ts'
+
+export interface Letter {
+  paragraphs: string[]
+  reply: string
+}
+
+export function writeLetter(f: Flight, reply = ''): Letter {
+  const first = reply
+    ? '上次你捎来的那句话，我抄到作文背面了。怕铅笔蹭花，还在上面贴了一条透明胶。'
+    : '今天的作文题是《长大以后》。我写了句“星期三下午，我去海边放飞机”。老师用红笔圈住星期三，问我，大人这天不用上班吗？'
+  const page = reply
+    ? '「' + reply + '」'
+    : '我没舍得改，就把那页纸折成了飞机。你看左边翅膀，那个红圈还在呢。'
+  let memory: string
+  if (f.balloons && f.whales)
+    memory = f.skyFirst
+      ? '先是天上有艘船，后来海里又多了两座会动的小岛。原来是鲸！你从云里往下飞的时候，有没有先看见它们的影子？'
+      : '你追着那两头鲸飞了好远，又一头钻进云里。我想，要是鲸也能飞就好了。再一看，天上真的有一条，肚子上还画着信封。'
+  else if (f.whales)
+    memory = '你飞得太远了。我拿着望远镜，找了半天，找到两座小岛。后来小的跟着大的，翻了一下尾巴。'
+  else if (f.balloons)
+    memory =
+      '你钻进云里，我就看不见你了。后来云开了个小洞，里面居然有艘船。它肚子上画着信封，是来接我们的吗？'
+  else if (f.clouds)
+    memory = '你钻进云里好久。我用手把太阳挡住，仰着头，仰得脖子都酸了。云上面也有影子吗？'
+  else if (f.farthest > 240)
+    memory = '你飞过最后一座小岛以后，望远镜里就只剩下蓝色。我把镜筒倒过来，试试看能不能再多装一点海。'
+  else if (f.metGulls)
+    memory = '有两只海鸥一直贴着你飞。你飞得那么低，我都脱了鞋准备下去捞了。还好，我的袜子刚晾干。'
+  else
+    memory =
+      '你绕过风车的时候，我从灯塔上往下跑。跑到一半，又往上爬了两层。那扇小圆窗刚好能看见你拐回来。'
+  const end = reply
+    ? '这回作文写完啦。最后一句我写的是“那天下午，我等到了长大以后的我”。'
+    : '后来，你有没有把哪一个星期三的下午留给自己？我空了两行，等你告诉我。'
+  return { paragraphs: [first, page, memory, end], reply: '' }
+}
+
+export function parseLetter(data: string | null): Letter | undefined {
+  if (!data) return
+  try {
+    const v = JSON.parse(data)
+    if (
+      Array.isArray(v?.paragraphs) &&
+      v.paragraphs.length === 4 &&
+      v.paragraphs.every((p: unknown) => typeof p === 'string') &&
+      typeof v.reply === 'string'
+    )
+      return { paragraphs: v.paragraphs, reply: v.reply.slice(0, 60) }
+  } catch {
+    /* A damaged save should never prevent flight. */
+  }
+}

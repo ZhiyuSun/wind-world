@@ -27,6 +27,18 @@ function foldedPaper() {
     quad(root, tip, [side * 1.61, 0.227, 1.29], [side * 0.14, -0.102, 0.88], 0xffd899)
     tri(nose, [side * 0.056, 0.012, 0.88], root, 0xffba76)
   }
+  // A teacher's pencil mark on the top face of the left wing. Follow the
+  // same triangular facet so the oval stays on the paper during rolls.
+  const pencil = (a: number, radius: number): Point => {
+    const u = 0.34 + 0.105 * Math.cos(a) * radius,
+      v = 0.36 + 0.071 * Math.sin(a) * radius
+    return [-0.55 * u - 1.02 * v, 0.09 - 0.034 * u + 0.1 * v + 0.007, -1.97 + 2.76 * u + 2.35 * v]
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = i * 0.204,
+      b = a + 0.204
+    quad(pencil(a, 1), pencil(a, 0.81), pencil(b, 0.81), pencil(b, 1), 0xae271f)
+  }
   return finish()
 }
 

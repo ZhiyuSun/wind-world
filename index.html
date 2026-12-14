@@ -80,6 +80,22 @@
         </div>
 
         <div id="flight" hidden>
+          <nav id="courses" aria-label="选择领航目的地">
+            <button id="sky" title="领航到云上邮船 · 1">
+              <svg viewBox="0 0 24 24">
+                <path d="M7 18h11a4 4 0 1 0-.4-8A6 6 0 0 0 6 10a4 4 0 0 0 1 8Z" /></svg
+              >去云上
+            </button>
+            <button id="ocean" title="领航到鲸息海峡 · 2">
+              <svg viewBox="0 0 24 24">
+                <path d="M2 10q2.5-4 5 0t5 0t5 0t5 0M2 16q2.5-4 5 0t5 0t5 0t5 0" /></svg
+              >去远海
+            </button>
+            <button id="bayRoute" title="继续海湾航线 · 3">
+              <svg viewBox="0 0 24 24"><path d="M3 12 12 4l9 8m-15-2v10h12V10m-8 10v-6h4v6" /></svg
+              >回海湾
+            </button>
+          </nav>
           <div class="mission">
             <svg id="compass" viewBox="0 0 40 40" aria-hidden="true">
               <circle cx="20" cy="20" r="19" fill="#0b405e66" stroke="#fffdedb0" />
@@ -131,15 +147,30 @@
             />
           </svg>
         </div>
-        <small>初晴海湾　·　第一封信</small>
+        <small id="postTitle">初晴海湾　·　第一封信</small>
         <h2 id="salutation">长大后的我，你好。</h2>
-        <p>你现在住在哪里？窗外看得见海吗？</p>
-        <p>
-          今天我在灯塔下折了一架红色的纸飞机。<br />本来想让它飞得远一点，<br />可风转了个弯，又把它送回我手里。
-        </p>
-        <p>要是哪天你也飞累了，就回来坐坐吧。<br />我把靠海的那个位置留给你。</p>
+        <div id="bodyText">
+          <p>你现在住在哪里？窗外看得见海吗？</p>
+          <p>
+            今天我在灯塔下折了一架红色的纸飞机。<br />本来想让它飞得远一点，<br />可风转了个弯，又把它送回我手里。
+          </p>
+          <p>要是哪天你也飞累了，就回来坐坐吧。<br />我把靠海的那个位置留给你。</p>
+        </div>
         <p class="signature">小时候的你</p>
-        <form method="dialog"><button>收好这封信</button></form>
+        <form method="dialog" id="mailForm">
+          <details id="replyBox">
+            <summary>给小时候的我回一句</summary>
+            <textarea
+              rows="2"
+              id="reply"
+              maxlength="60"
+              aria-label="给小时候的我回一句"
+              placeholder="我想告诉你……"
+            ></textarea>
+            <div id="privacy">收好信后，仅在本机保留。下次回航时拆开。</div>
+          </details>
+          <button>收好这封信</button>
+        </form>
       </dialog>
       <p id="notice" role="status"></p>
       <noscript>请启用 JavaScript，进入初晴海湾。</noscript>

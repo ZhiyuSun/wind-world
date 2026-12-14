@@ -1,10 +1,11 @@
 import { FogExp2, Group, MathUtils, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { createHorizon } from './horizon.ts'
 import { createSea } from './sea.ts'
 import { createFleet, createFlock } from './sailing.ts'
 import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import { follow, framing, pixelRatio, views, vista } from './views.ts'
-import { clearance, type Flight } from './flight.ts'
+import { clearance, launch, type Flight } from './flight.ts'
 
 export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
@@ -18,8 +19,9 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     flock = createFlock()
   const islands = createIslands(),
     glider = createGlider()
+  const horizon = createHorizon()
   const coast = new Group()
-  coast.add(fleet.group, islands.town, islands.mill)
+  coast.add(fleet.group, islands.town, islands.mill, horizon.group)
   scene.add(coast, flock.group, glider.group)
   const position = new Vector3(),
     target = new Vector3(),
@@ -47,6 +49,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     frame = shot()
+    sea.coast.setSize(Math.ceil(w * dpr), Math.ceil(h * dpr))
     sea.mirror.setSize(Math.ceil(w * dpr * 0.54), Math.ceil(h * dpr * 0.54))
   }
 
@@ -99,6 +102,9 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     // Keep looking close to the aircraft even during the first camera move.
     const ratio = (start.eye[2] - f.z) / (start.eye[2] - start.target[2])
     look.fromArray(start.eye).lerp(target.fromArray(start.target), ratio).lerp(focus, u)
+    // Track an early turn during the portrait handoff, while the camera
+    // is still close to the viewpoint on the pier.
+    look.x += (f.x - launch.x) * narrow * (1 - u)
     camera.lookAt(look)
     camera.rotateZ(f.bank * 0.085 * u)
     camera.zoom = 1
@@ -110,6 +116,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     else chaseCamera(f, dt)
     camera.updateProjectionMatrix()
     sea.update(t, camera)
+    horizon.update(t, camera.position)
     fleet.update(t)
     flock.update(t, f)
     islands.update(t, lit)
@@ -120,12 +127,20 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     renderer.clear()
     renderer.render(scene, camera)
     coast.scale.y = 1
+    const elevated = camera.position.y > 36
+    if (elevated) {
+      renderer.setRenderTarget(sea.coast)
+      renderer.clear()
+      renderer.render(scene, camera)
+      coast.visible = false
+    }
     flock.group.visible = true
     glider.group.visible = f.mode !== 'ready' || index === 0
     renderer.setRenderTarget(null)
     renderer.clear()
     renderer.render(sea.scene, camera)
     renderer.render(scene, camera)
+    coast.visible = true
   }
 
   return {

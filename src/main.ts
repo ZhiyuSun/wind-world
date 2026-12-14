@@ -1,7 +1,18 @@
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
 import { views, outlook } from './world/views.ts'
-import { advanceFlight, bearing, createFlight, enterFlight, route, toggleGuide } from './world/flight.ts'
+import {
+  advanceFlight,
+  bearing,
+  createFlight,
+  enterFlight,
+  route,
+  toggleGuide,
+  destination,
+  navigate,
+  type Course,
+} from './world/flight.ts'
+import { writeLetter, parseLetter, type Letter } from './world/letters.ts'
 import { pilotInput } from './ui/pilot.ts'
 import { createSound } from './audio/surf.ts'
 
@@ -29,7 +40,18 @@ let paused = motion.matches,
   settle = 0
 let lost = false,
   delivered = false
-const letterKey = 'wind-world.bay.letter.v1'
+const letterKey = 'wind-world.bay.letter.v2'
+const reply = get<HTMLTextAreaElement>('reply')
+const replyBox = get<HTMLDetailsElement>('replyBox')
+let letter: Letter | undefined
+function storeLetter() {
+  try {
+    localStorage.setItem(letterKey, JSON.stringify(letter))
+  } catch {
+    get('privacy').textContent = '当前无法保存到本机，关闭网页后将丢失。'
+    notice('本次回信只在页面打开期间保留。')
+  }
+}
 const handoff = get('handoff')
 const compass = get('compass'),
   range = get('range')
@@ -66,7 +88,21 @@ function readLetter() {
   if (!delivered || postcard.open) return
   pilot.clear()
   if (world.classList.contains('quiet')) hide()
+  if (letter) {
+    get('postTitle').textContent = '初晴海湾　·　星期三的下午'
+    get('bodyText').replaceChildren(
+      ...letter.paragraphs.map((text) => {
+        const paragraph = document.createElement('p')
+        paragraph.textContent = text
+        return paragraph
+      }),
+    )
+  }
+  reply.value = letter?.reply ?? ''
+  replyBox.hidden = !letter
+  replyBox.open = false
   postcard.showModal()
+  postcard.scrollTop = 0
   last = 0
 }
 
@@ -76,7 +112,7 @@ function refreshFlight() {
   get('selector').hidden = active
   get('flight').hidden = !active
   get('back').hidden = !active
-  guide.hidden = !active || flight.visited === route.length
+  guide.hidden = !active || !destination(flight)
   canvas.setAttribute(
     'aria-label',
     active
@@ -85,61 +121,91 @@ function refreshFlight() {
   )
   handoff.classList.remove('show')
   if (!active) return
-  const dest = route[flight.visited]
+  const dest = destination(flight)
+  const bayRoute = flight.course === 'bay'
   get('place').textContent = dest?.name ?? '自由飞行'
-  get('progress').textContent = dest
-    ? '海风来信　0' + (flight.visited + 1) + ' / 03'
-    : '海风来信　·　已送达'
+  get('progress').textContent = !bayRoute
+    ? '风的邀请　·　自由探索'
+    : flight.visited < route.length
+      ? '海风来信　0' + (flight.visited + 1) + ' / 03'
+      : '海风来信　·　已送达'
+  for (const id of ['sky', 'ocean']) get(id).setAttribute('aria-pressed', String(flight.course === id))
+  get('bayRoute').hidden = bayRoute && !dest
   guide.textContent = flight.mode === 'guide' ? '接管飞行' : '自动领航'
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
   compass.hidden = !dest
   range.hidden = !dest
-  if (flight.returning) hint.textContent = '海风正带你飞回湾内'
-  else if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
+  if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
   else if (flight.mode === 'guide') hint.textContent = '正在领航，拖动或按方向键随时接管'
   else if (flight.metGulls && flight.escort > 0) hint.textContent = '海鸥正在陪你飞'
+  else if (!bayRoute)
+    hint.textContent = flight.course === 'sky' ? '向上拉升，试着飞过云层' : '靠近海面，留意鲸的呼吸'
+  else if (flight.balloons || flight.whales) hint.textContent = '继续随风飞，想回家时点「回海湾」'
   else if (flight.visited > 0 && !flight.metGulls) hint.textContent = '向下拖动，试试贴海滑翔两秒'
   else hint.textContent = '拖动或用方向键转向、升降'
+  updateCompass()
+}
+
+function updateCompass() {
+  const current = destination(flight)
+  if (!current) return
+  compass.style.transform = 'rotate(' + bearing(flight, current) + 'rad)'
+  const vertical = flight.course === 'bay' ? 0 : current.height - flight.y
+  const value = Math.round(Math.hypot(current.x - flight.x, current.z - flight.z, vertical)) + ' m'
+  if (range.textContent !== value) range.textContent = value
 }
 
 function tick(dt: number) {
-  const { mode, visited, returning, escort } = flight
+  const { mode, visited, course, escort, away, homecoming, clouds, whales, balloons } = flight
   advanceFlight(flight, dt, pilot.turn(), pilot.lift())
-  const current = route[flight.visited]
   if (
     mode !== flight.mode ||
     visited !== flight.visited ||
-    returning !== flight.returning ||
+    course !== flight.course ||
+    away !== flight.away ||
     !!escort !== !!flight.escort
   )
     refreshFlight()
+  else updateCompass()
+  const visible = !world.classList.contains('quiet')
   if (!escort && flight.escort > 0) {
     sound.chime(1)
-    if (!world.classList.contains('quiet')) notice('看，海鸥追上来了。')
-  }
-  if (current) {
-    compass.style.transform = 'rotate(' + bearing(flight, current) + 'rad)'
-    const value = Math.round(Math.hypot(current.x - flight.x, current.z - flight.z)) + ' m'
-    if (range.textContent !== value) range.textContent = value
+    if (visible) notice('看，海鸥追上来了。')
   }
   if (flight.clock > 4.05 && flight.clock < 7.2 && !motion.matches && flight.mode !== 'guide') {
     handoff.textContent = '现在，风交给你了。'
     handoff.classList.add('show')
   } else handoff.classList.remove('show')
-  if (visited !== flight.visited) {
+  if (homecoming !== flight.homecoming) {
+    sound.chime(3)
+    letter = writeLetter(flight, letter?.reply)
+    setLetter()
+    storeLetter()
+    if (visible && flight.course === 'bay') readLetter()
+    else if (visible) notice('信已放进右上角的信封。')
+  } else if (visited !== flight.visited && flight.course === 'bay') {
     sound.chime(flight.visited)
-    if (current) {
-      if (!world.classList.contains('quiet')) notice(route[visited].memory)
-    } else {
-      setLetter()
-      try {
-        localStorage.setItem(letterKey, 'received')
-      } catch {
-        /* Local files may disallow storage. */
-      }
-      if (!world.classList.contains('quiet')) readLetter()
-    }
+    if (visible) notice(route[visited].memory)
   }
+  if ((!balloons && flight.balloons) || (!whales && flight.whales) || (!clouds && flight.clouds)) {
+    sound.chime(flight.whales && !whales ? 4 : 5)
+    if (visible)
+      notice(
+        !whales && flight.whales
+          ? '鲸息海峡　·　看，它们换气了。'
+          : !balloons && flight.balloons
+            ? '云上邮船　·　信封就画在船身上。'
+            : '穿过云层了。',
+      )
+  }
+}
+
+function choose(course: Course) {
+  if (!flying()) return
+  pilot.clear()
+  navigate(flight, course)
+  refreshFlight()
+  if (paused) actions.pause()
 }
 
 function render(now: number) {
@@ -226,6 +292,9 @@ const actions: Record<string, () => void> = {
   full,
   photo,
   letter: readLetter,
+  sky: () => choose('sky'),
+  ocean: () => choose('ocean'),
+  bayRoute: () => choose('bay'),
   guide() {
     toggleGuide(flight)
     pilot.clear()
@@ -264,6 +333,15 @@ function controls() {
       },
       { signal: on },
     )
+  get('mailForm').addEventListener(
+    'submit',
+    () => {
+      if (!letter) return
+      letter.reply = reply.value.trim()
+      storeLetter()
+    },
+    { signal: on },
+  )
   postcard.addEventListener(
     'close',
     () => {
@@ -291,6 +369,9 @@ function controls() {
     KeyH: 'hide',
     KeyR: 'home',
     KeyG: 'guide',
+    Digit1: 'sky',
+    Digit2: 'ocean',
+    Digit3: 'bayRoute',
     Escape: 'back',
     Enter: 'launch',
   }
@@ -299,6 +380,11 @@ function controls() {
     (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey || postcard.open) return
       if (flying() && pilot.key(e.code, true)) {
+        // A quick tap can begin and end between animation frames.
+        if (flight.mode !== 'manual' && !paused) {
+          flight.mode = 'manual'
+          refreshFlight()
+        }
         e.preventDefault()
         return
       }
@@ -438,7 +524,8 @@ async function start() {
     bay = createBay(canvas, painting)
     bay.resize()
     try {
-      if (localStorage.getItem(letterKey)) setLetter()
+      letter = parseLetter(localStorage.getItem(letterKey))
+      if (letter || localStorage.getItem('wind-world.bay.letter.v1')) setLetter()
     } catch {
       /* Storage is optional. */
     }

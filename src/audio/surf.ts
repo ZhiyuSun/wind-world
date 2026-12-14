@@ -64,6 +64,8 @@ export function createSound() {
         [69, 74, 78],
         [71, 74, 81],
         [66, 69, 73, 76, 74],
+        [50, 57, 62, 66, 69],
+        [74, 81, 85, 90],
       ]
       motifs[index].forEach((note, i) => {
         const start = ctx.currentTime + i * 0.235
