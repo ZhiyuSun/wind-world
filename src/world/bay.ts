@@ -1,3 +1,4 @@
+import { createWind } from './wind.ts'
 import { FogExp2, Group, MathUtils, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { createHorizon } from './horizon.ts'
 import { createSea } from './sea.ts'
@@ -10,6 +11,7 @@ import {
   pixelRatio,
   shotNames,
   vista,
+  breachFrame,
   whaleFrame,
   whaleView,
   reefView,
@@ -30,6 +32,8 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   const islands = createIslands(),
     glider = createGlider()
   const horizon = createHorizon()
+  const wind = createWind()
+  scene.add(wind.mesh)
   const coast = new Group()
   coast.add(fleet.group, islands.town, islands.mill, horizon.group)
   scene.add(coast, flock.group, glider.group)
@@ -116,8 +120,9 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       f.y + follow.height + narrow * 0.72 - f.pitch * 2,
       f.z - dz * distance,
     )
-    chase.y = Math.max(chase.y, clearance(chase.x, chase.z) + 1.4)
+    chase.y = Math.max(chase.y, clearance(chase.x, chase.z, f.passage) + 1.4)
     focus.set(f.x + dx * 3, f.y + 0.51 + f.pitch * 1.34, f.z + dz * 3)
+    breachFrame(f.breach, f.clock + f.swimOffset, camera.aspect, chase, focus)
     const start = vista(camera.aspect)
     camera.position.lerpVectors(look.fromArray(start.eye), chase, u)
     // Keep looking close to the aircraft even during the first camera move.
@@ -137,11 +142,12 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     else chaseCamera(f, dt)
     camera.updateProjectionMatrix()
     sea.update(t, camera)
-    horizon.update(t, camera.position)
+    horizon.update(t, camera.position, f.mode === 'ready' ? t : f.clock + f.swimOffset, f.breach)
     fleet.update(t)
     flock.update(t, f)
     islands.update(t, lit)
     glider.update(f, t)
+    wind.mesh.visible = false
     flock.group.visible = glider.group.visible = false
     coast.scale.y = -1
     renderer.setRenderTarget(sea.mirror)
@@ -155,6 +161,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       renderer.render(scene, camera)
       coast.visible = false
     }
+    wind.update(f)
     flock.group.visible = true
     glider.group.visible = f.mode !== 'ready' || index === 0
     renderer.setRenderTarget(null)

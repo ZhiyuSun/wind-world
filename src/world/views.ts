@@ -74,3 +74,27 @@ export function reefFrame(t: number, aspect: number, eye: Vector3, target: Vecto
   target.set(archReef.x, 6.77, archReef.z)
   return 42 + 18 * narrow
 }
+
+// Ease the pilot's gaze toward the surfacing whale without changing course.
+const separation = new Vector3()
+export function breachFrame(
+  age: number,
+  swimTime: number,
+  aspect: number,
+  eye: Vector3,
+  target: Vector3,
+) {
+  if (age < 0 || age > 5.7) return
+  const ease = (x: number) => x * x * (3 - 2 * x)
+  const mix = ease(Math.min(age / 1.16, 1)) * ease(Math.min((5.7 - age) / 2.31, 1))
+  whalePath(swimTime, false, leader)
+  leader.x += excursions.ocean.x
+  leader.z += excursions.ocean.z
+  leader.y = 5.4
+  const narrow = Math.max(0, 1 - aspect)
+  eye.y += mix * 3.1
+  const range = eye.distanceTo(leader)
+  if (range < 28 + narrow * 23)
+    eye.addScaledVector(separation.subVectors(eye, leader).normalize(), (28 + narrow * 23 - range) * mix)
+  target.lerp(leader, mix * (0.72 + 0.34 * narrow))
+}

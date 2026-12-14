@@ -66,9 +66,11 @@ export function createSound() {
         [66, 69, 73, 76, 74],
         [50, 57, 62, 66, 69],
         [74, 81, 85, 90],
+        [69, 76, 81, 83, 88],
+        [45, 52, 57, 62, 66, 69, 73, 76, 74, 69, 64, 66, 62],
       ]
       motifs[index].forEach((note, i) => {
-        const start = ctx.currentTime + i * 0.235
+        const start = ctx.currentTime + i * (index === 7 ? 0.34 : 0.235)
         for (const [ratio, amount] of [
           [1, 0.105],
           [2.01, 0.019],
@@ -78,7 +80,7 @@ export function createSound() {
             env = ctx.createGain()
           tone.frequency.value = 440 * 2 ** ((note - 69) / 12) * ratio
           env.gain.setValueAtTime(0, start)
-          env.gain.linearRampToValueAtTime(amount, start + 0.024)
+          env.gain.linearRampToValueAtTime(amount, start + (index === 7 ? 0.18 : 0.024))
           env.gain.exponentialRampToValueAtTime(0.0001, start + 2.6 / Math.sqrt(ratio))
           tone.connect(env).connect(master)
           tone.start(start)

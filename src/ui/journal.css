@@ -1,0 +1,342 @@
+#book {
+  position: relative;
+  width: auto;
+  padding: 0 16px;
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+}
+#book.fresh:after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #ffe5b6;
+  background: #ed684b;
+  border-radius: 50%;
+}
+#launchText {
+  font-weight: inherit;
+}
+#journal {
+  --ink: #1b4352;
+  --rust: #ad4a32;
+  --line: #87623138;
+  width: min(780px, 94vw);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  color: var(--ink);
+  background: #fff9e9;
+  border: 0;
+  border-radius: 9px 15px 15px 9px;
+  box-shadow:
+    0 3px #e0d3b5,
+    0 5px #fffae5,
+    0 8px #164754,
+    0 18px 60px #001e3690;
+  color-scheme: light;
+  font:
+    500 16px/1.65 'Songti SC',
+    'STSong',
+    'Noto Serif SC',
+    serif;
+}
+#journal::backdrop {
+  background: #07283d66;
+  backdrop-filter: blur(6px);
+}
+#journal :focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: -2px;
+}
+.binding {
+  display: grid;
+  grid-template-columns: 32% 68%;
+  background: repeating-linear-gradient(110deg, #a9926705 0 1px, transparent 1px 4px);
+}
+.indexPage {
+  padding: 40px 24px 24px;
+  border-right: 1px solid var(--line);
+  background: linear-gradient(90deg, #f9f1dc88, #fff8e6 87%, #e4d7b8);
+}
+.indexPage small,
+.dateLine,
+#bookFoot {
+  font: 500 11px/1.6 system-ui;
+  letter-spacing: 0.105em;
+}
+.indexPage small {
+  font-size: 9px;
+  color: var(--rust);
+  letter-spacing: 0.17em;
+}
+#journal h2 {
+  margin: 2px 0 22px;
+  font-size: 28px;
+  letter-spacing: 0.19em;
+}
+#pageList {
+  overflow: auto;
+  max-height: min(52dvh, 370px);
+  scrollbar-width: thin;
+  scrollbar-color: #947f5644 transparent;
+}
+#pageList:empty {
+  border-top: 1px solid var(--line);
+  margin-top: 30px;
+}
+#pageList:empty:before {
+  display: block;
+  content: '等第一阵风。';
+  color: #736d58;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  margin-top: 20px;
+}
+#pageList button {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  padding: 9px;
+  gap: 12px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+#pageList button svg {
+  width: 34px;
+  flex-shrink: 0;
+  transform: rotate(-10deg);
+  stroke-width: 1.35;
+}
+#pageList button:hover {
+  background: #e9debf75;
+}
+#pageList button[aria-pressed='true'] {
+  color: var(--rust);
+  background: #ecdbb588;
+}
+#leaf {
+  padding: 34px 42px 28px;
+  min-width: 0;
+  background: linear-gradient(90deg, #bfa37955, transparent 6%);
+}
+.dateLine {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--rust);
+  margin-bottom: 25px;
+}
+#pageType {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  border-right: 1px solid var(--line);
+  padding-right: 16px;
+}
+#leaf figure {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 22px;
+  position: relative;
+  background: #fffefa;
+  padding: 7px;
+  box-shadow: 0 3px 9px #68462338;
+  transform: rotate(-1deg);
+}
+#leaf figure:before {
+  content: '';
+  position: absolute;
+  left: 38%;
+  top: -8px;
+  width: 25%;
+  height: 23px;
+  transform: rotate(4deg);
+  background: repeating-linear-gradient(110deg, #e6c982b5 0 3px, #f0d797b5 3px 6px);
+}
+#memory {
+  display: block;
+  max-width: 100%;
+  max-height: clamp(160px, 32vh, 280px);
+  object-fit: contain;
+  background: #dde9e3;
+}
+#seal {
+  width: 73px;
+  color: var(--rust);
+  position: absolute;
+  bottom: -26px;
+  right: -13px;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 0 1px #fffcdf);
+}
+#journal h3 {
+  font-size: 25px;
+  letter-spacing: 0.13em;
+  margin: 6px 0 2px;
+}
+#caption {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  line-height: 1.8;
+  user-select: text;
+}
+#note {
+  resize: none;
+  display: block;
+  border: none;
+  width: 100%;
+  height: 62px;
+  margin: 14px 0 0;
+  font:
+    500 16px/30px 'Kaiti SC',
+    'STKaiti',
+    'KaiTi',
+    serif;
+  color: #28536c;
+  background: repeating-linear-gradient(transparent 0 29px, var(--line) 29px 30px);
+  padding: 0 2px;
+}
+#note::placeholder {
+  color: #837861;
+}
+#bookFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+  gap: 10px;
+  color: #736d58;
+}
+#putAway {
+  background: #1c5260;
+  color: #fffbeb;
+  letter-spacing: 0.12em;
+  padding: 10px 20px;
+  font-size: 13px;
+  border-radius: 25px;
+  flex-shrink: 0;
+}
+#closeBook {
+  position: absolute;
+  right: 18px;
+  top: 19px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+#closeBook:hover {
+  background: #e9debf75;
+}
+@media (max-width: 850px) {
+  #book {
+    padding: 0;
+    width: 44px;
+    justify-content: center;
+  }
+  #book span {
+    display: none;
+  }
+  #courses button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 730px) {
+  .binding {
+    display: block;
+  }
+  .indexPage {
+    padding: 16px 22px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    background: #f7eed6;
+  }
+  .indexPage small,
+  #pageList:empty {
+    display: none;
+  }
+  #journal h2 {
+    font-size: 23px;
+    margin: 0 0 8px;
+  }
+  #pageList {
+    display: flex;
+    gap: 6px;
+    max-height: none;
+  }
+  #pageList button {
+    gap: 6px;
+    width: auto;
+    font-size: 13px;
+    padding: 6px 9px;
+    flex-shrink: 0;
+  }
+  #pageList button svg {
+    width: 26px;
+  }
+  #leaf {
+    padding: 18px 24px 20px;
+    background: none;
+  }
+  #memory {
+    max-height: clamp(145px, 34vh, 288px);
+  }
+  #seal {
+    width: 59px;
+  }
+  .dateLine {
+    margin-bottom: 18px;
+  }
+  #bookFoot {
+    margin-top: 14px;
+  }
+  #closeBook {
+    right: 10px;
+    top: 12px;
+  }
+  #courses {
+    gap: 4px;
+  }
+  #courses button {
+    font-size: 12px;
+    letter-spacing: 0;
+    padding: 0 9px;
+  }
+  #book {
+    width: 38px;
+  }
+}
+@media (max-width: 640px) {
+  #courses svg {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .brand div {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  header .controls {
+    gap: 4px;
+  }
+  header .controls > button,
+  #book {
+    width: 35px;
+    height: 35px;
+  }
+  #courses button {
+    padding: 0 7px;
+  }
+}
+@media (max-height: 480px) {
+  #book {
+    height: 38px;
+  }
+}

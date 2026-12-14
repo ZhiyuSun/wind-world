@@ -1,3 +1,5 @@
+import { inbound } from './arch.ts'
+import { archReef } from './waters.ts'
 import {
   BufferGeometry,
   DoubleSide,
@@ -240,7 +242,7 @@ export function createFlock() {
   )
   wing.tri([0.087, 0.21, 0.78], [0.218, 0.184, 0.81], [0.317, 0.125, 0.974], 0x384d67)
   const left = wing.finish()
-  const flock = Array.from({ length: 10 }, (_, i) => {
+  const flock = Array.from({ length: 18 }, (_, i) => {
     const bird = new Group(),
       a = left.clone(),
       b = left.clone()
@@ -257,6 +259,24 @@ export function createFlock() {
         const beat = 0.142 + 0.355 * Math.max(0, Math.sin(t * 1.1 + i))
         a.rotation.x = beat * Math.sin(t * 4.67 + i * 1.75)
         b.rotation.x = -a.rotation.x
+        if (i >= 10) {
+          const dt = 5.5 - f.wind
+          const sign = f.passage || 1
+          bird.visible = f.wind > 0.65 && dt > (i - 10) * 0.06
+          if (!bird.visible) return
+          const k = dt - (i - 10) * 0.06
+          const offset = (i % 2 ? 1 : -1) * (2.6 + (i % 3) + 0.71 * k * k)
+          const travel = (11 + (i % 4) * 1.82 + k * (10 + (i % 3))) * sign
+          bird.position.set(
+            archReef.x + Math.sin(inbound) * travel + Math.cos(inbound) * offset,
+            0.85 + k * (2.3 + (i % 3) * 0.61) + k * k * 0.32,
+            archReef.z - Math.cos(inbound) * travel + Math.sin(inbound) * offset,
+          )
+          bird.rotation.y = -inbound - (sign * Math.PI) / 2 + (i % 2 ? 1 : -1) * k * 0.115
+          a.rotation.x = 0.58 * Math.sin(9 * k + i)
+          b.rotation.x = -a.rotation.x
+          return
+        }
         if (i >= 8) {
           bird.visible = f.escort > 0
           if (!bird.visible) return

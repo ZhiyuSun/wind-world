@@ -99,7 +99,7 @@ export function createHorizon() {
   return {
     group,
     dispose: reefs.dispose,
-    update(t: number, eye: Vector3) {
+    update(t: number, eye: Vector3, swimTime = t, breach = -1) {
       reefs.update(t, eye)
       sky.visible = eye.y > 36 && eye.distanceTo(sky.position) < 475
       ships.forEach((ship, i) => {
@@ -121,7 +121,7 @@ export function createHorizon() {
         )
       })
       podAtSea.group.visible = eye.distanceTo(podAtSea.group.position) < 254
-      if (podAtSea.group.visible) podAtSea.update(t)
+      if (podAtSea.group.visible) podAtSea.update(swimTime, breach)
     },
   }
 }

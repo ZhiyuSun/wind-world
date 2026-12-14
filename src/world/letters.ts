@@ -13,7 +13,14 @@ export function writeLetter(f: Flight, reply = ''): Letter {
     ? '「' + reply + '」'
     : '我没舍得改，就把那页纸折成了飞机。你看左边翅膀，那个红圈还在呢。'
   let memory: string
-  if (f.balloons && f.whales)
+  if (f.sawLeap && f.passed)
+    memory = '我画了一条鲸从石门底下飞过去。画完才想起来，穿过石门的是你。算了，把你们画在一起吧。'
+  else if (f.sawLeap)
+    memory =
+      '鲸跳起来的时候，你有没有看见它肚皮的颜色？我画画的时候，把蓝蜡笔都用完了，才想起那块应该留白。'
+  else if (f.passed)
+    memory = '石门那边有回声吗？下次过去，帮我喊一声我的名字吧。我想听听，长大以后我的声音是什么样的。'
+  else if (f.balloons && f.whales)
     memory = f.skyFirst
       ? '先是天上有艘船，后来海里又多了两座会动的小岛。原来是鲸！你从云里往下飞的时候，有没有先看见它们的影子？'
       : '你追着那两头鲸飞了好远，又一头钻进云里。我想，要是鲸也能飞就好了。再一看，天上真的有一条，肚子上还画着信封。'

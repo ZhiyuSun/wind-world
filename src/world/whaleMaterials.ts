@@ -132,7 +132,7 @@ export function wakeMesh() {
     new ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time: { value: 0 }, dive: { value: 0 }, foam: { value: 1 } },
+      uniforms: { time: { value: 0 }, dive: { value: 0 }, foam: { value: 1 }, impact: { value: -1 } },
       vertexShader:
         orientation +
         `
@@ -148,7 +148,7 @@ export function wakeMesh() {
         `
       varying vec2 p;
       varying float pass;
-      uniform float time,dive,foam;
+      uniform float time,dive,foam,impact;
       void main(){
         if(pass<0.)discard;
         vec2 flow=p-vec2(time*2.28,.19*time);
@@ -168,7 +168,11 @@ export function wakeMesh() {
         float trail=smoothstep(4.,13.,p.x)*(1.-smoothstep(11.,19.8,p.x));
         float vortex=length((p-vec2(11.,0.))*vec2(.86,1.))+.64*jitter;
         float pool=dive*(1.-smoothstep(2.,7.,vortex))*(.35+.3*sin(vortex*4.-time*3.));
-        float raw=foam*bow+trail*exp(-r*.4)*.32+pool;
+        float d=length((p+vec2(2.,0.))*vec2(.65,1.))+jitter;
+        float surge=smoothstep(2.42,3.1,impact)*(1.-smoothstep(3.35,5.6,impact));
+        float radius=clamp((impact-2.48)*4.+2.,0.,11.);
+        float splash=surge*(1.-smoothstep(radius-1.,radius+1.,d))*(1.4+sin(3.9*d-time*4.));
+        float raw=splash+foam*bow+trail*exp(-r*.4)*.32+pool;
         float opacity=smoothstep(.06,.65,raw*(grain*.64+swell*.26+froth*.27))*(.6+.4*froth);
         opacity*=1.-smoothstep(9.,12.9,abs(p.y));
         if(opacity<.01)discard;
@@ -256,4 +260,66 @@ export function sprayMesh() {
   jet.frustumCulled = false
   jet.renderOrder = 3
   return jet
+}
+
+// Water sheets shed from both flanks. Each droplet lands on the surface
+// independently. An expanding foam ring remains after the impact.
+export function splashMesh() {
+  const geo = new BufferGeometry()
+  const pos: number[] = [],
+    uv: number[] = [],
+    indices: number[] = []
+  for (let i = 0; i < 940; i++) {
+    const a = i * 2.39996,
+      r = 0.13 + (0.87 * ((i * 53) % 239)) / 239,
+      seed = ((i * 271) % 467) / 467
+    for (let k = 0; k < 4; k++) {
+      pos.push(a, r, seed)
+      uv.push(k % 2, Math.floor(k / 2))
+    }
+    const j = 4 * i
+    indices.push(j, j + 1, j + 2, j + 1, j + 3, j + 2)
+  }
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  const mesh = new Mesh(
+    geo,
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { age: { value: 0 } },
+      vertexShader:
+        orientation +
+        `
+   uniform float age;
+   varying vec2 disc;
+   varying float alpha;
+   void main(){
+     float a=position.x,r=position.y,b=position.z;
+     float fall=step(.36,b);
+     float t=max(0.,age-mix(.67,2.55,fall)-b*.52);
+     float h=t*((6.+6.*r)*(.75+fall*.25)-7.8*t);
+     float d=1.6+(.88+5.7*b)*t;
+     vec3 p=vec3(mix(3.,-3.,fall)+cos(a)*(d+6.*r),h,sin(a)*d);
+     vec4 view=modelViewMatrix*vec4(p,1.);
+     disc=2.*uv-1.;
+     view.xy+=disc*vec2(1.,1.6)*(.053+.19*b*b+.11*t);
+     alpha=(.39+.5*r)*smoothstep(0.,.55,h)*(1.-smoothstep(.45,1.6,t))*step(0.,mirrorSign());
+     gl_Position=projectionMatrix*view;
+   }`,
+      fragmentShader: `
+     varying vec2 disc;
+     varying float alpha;
+     void main(){
+       float k=alpha*(1.-smoothstep(.04,1.,dot(disc,disc)));
+       if(k<.003)discard;
+       gl_FragColor=vec4(.89,.99,1.,k);
+       #include <colorspace_fragment>
+     }`,
+    }),
+  )
+  mesh.frustumCulled = false
+  mesh.renderOrder = 3
+  return mesh
 }

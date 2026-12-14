@@ -6,6 +6,7 @@ import {
   bearing,
   createFlight,
   enterFlight,
+  launchNear,
   route,
   toggleGuide,
   destination,
@@ -13,6 +14,7 @@ import {
   type Course,
 } from './world/flight.ts'
 import { writeLetter, parseLetter, type Letter } from './world/letters.ts'
+import { journalUI } from './ui/journal.ts'
 import { pilotInput } from './ui/pilot.ts'
 import { createSound } from './audio/surf.ts'
 
@@ -29,7 +31,8 @@ const pilot = pilotInput(get('stick'))
 const events = new AbortController()
 const on = events.signal
 const flying = () => flight.mode !== 'ready'
-const pausedNow = () => paused || postcard.open
+const journal = journalUI(canvas, on)
+const pausedNow = () => paused || postcard.open || journal.dialog.open
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
   shot = locationView === 'whales' ? whaleView : locationView === 'reef' ? reefView : 0,
@@ -129,17 +132,25 @@ function refreshFlight() {
     : flight.visited < route.length
       ? '海风来信　0' + (flight.visited + 1) + ' / 03'
       : '海风来信　·　已送达'
-  for (const id of ['sky', 'ocean']) get(id).setAttribute('aria-pressed', String(flight.course === id))
+  for (const id of ['sky', 'ocean', 'arch'])
+    get(id).setAttribute('aria-pressed', String(flight.course === id))
   get('bayRoute').hidden = bayRoute && !dest
   guide.textContent = flight.mode === 'guide' ? '接管飞行' : '自动领航'
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
   compass.hidden = !dest
   range.hidden = !dest
-  if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
+  if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
+  else if (flight.passage) hint.textContent = '沿着风的方向，穿过石门'
+  else if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
   else if (flight.mode === 'guide') hint.textContent = '正在领航，拖动或按方向键随时接管'
   else if (flight.metGulls && flight.escort > 0) hint.textContent = '海鸥正在陪你飞'
   else if (!bayRoute)
-    hint.textContent = flight.course === 'sky' ? '向上拉升，试着飞过云层' : '靠近海面，留意鲸的呼吸'
+    hint.textContent =
+      flight.course === 'sky'
+        ? '向上拉升，试着飞过云层'
+        : flight.course === 'arch'
+          ? '低飞，对准石门下的亮光'
+          : '靠近海面，留意鲸的呼吸'
   else if (flight.balloons || flight.whales) hint.textContent = '继续随风飞，想回家时点「回海湾」'
   else if (flight.visited > 0 && !flight.metGulls) hint.textContent = '向下拖动，试试贴海滑翔两秒'
   else hint.textContent = '拖动或用方向键转向、升降'
@@ -156,18 +167,37 @@ function updateCompass() {
 }
 
 function tick(dt: number) {
-  const { mode, visited, course, escort, away, homecoming, clouds, whales, balloons } = flight
+  const {
+    mode,
+    visited,
+    course,
+    escort,
+    wind,
+    breach,
+    passage,
+    archApproach,
+    away,
+    homecoming,
+    clouds,
+    whales,
+    balloons,
+  } = flight
   advanceFlight(flight, dt, pilot.turn(), pilot.lift())
   if (
     mode !== flight.mode ||
     visited !== flight.visited ||
     course !== flight.course ||
     away !== flight.away ||
+    !!wind !== !!flight.wind ||
+    passage !== flight.passage ||
+    archApproach !== flight.archApproach ||
     !!escort !== !!flight.escort
   )
     refreshFlight()
   else updateCompass()
   const visible = !world.classList.contains('quiet')
+  if (!wind && flight.wind > 0) sound.chime(6)
+  if (breach < 0 && flight.breach >= 0) sound.chime(7)
   if (!escort && flight.escort > 0) {
     sound.chime(1)
     if (visible) notice('看，海鸥追上来了。')
@@ -212,12 +242,14 @@ function render(now: number) {
   raf = 0
   const dt = last ? Math.min(0.08, (now - last) / 1000) : 0
   last = now
-  if (!pausedNow()) {
+  const advancing = !pausedNow()
+  if (advancing) {
     elapsed += dt
     if (flying()) tick(dt)
   }
   const snap = pausedNow() && (motion.matches || now >= settle)
   bay?.draw(elapsed, dt, flight, snap)
+  if (flying() && advancing) journal.record(flight)
   if (!pausedNow() || !snap) request()
 }
 function request() {
@@ -230,6 +262,8 @@ function move() {
 function updateShot(delta: number) {
   shot = (shot + delta + shots.length) % shots.length
   get('shot').textContent = shots[shot]
+  get('launchText').textContent = shot >= reefView ? '从这里起飞' : '乘风起飞'
+  get('launch').title = get('launchText').textContent + ' · Enter'
   get('chapterName').textContent = shot >= reefView ? shots[shot] : '初晴海湾'
   get('chapterTag').textContent =
     shot === reefView ? 'ECHO ARCH' : shot === whaleView ? 'WHALE SOUND' : 'BAY OF FIRST LIGHT'
@@ -251,7 +285,8 @@ function hide() {
 function launch() {
   if (flying()) return
   pilot.clear()
-  enterFlight(flight, motion.matches)
+  if (shot >= reefView) launchNear(flight, shot === reefView ? 'arch' : 'ocean')
+  else enterFlight(flight, motion.matches)
   paused = false
   last = 0
   refreshPause()
@@ -294,7 +329,14 @@ const actions: Record<string, () => void> = {
   hide,
   full,
   photo,
+  book() {
+    pilot.clear()
+    notice('')
+    journal.open()
+    last = 0
+  },
   letter: readLetter,
+  arch: () => choose('arch'),
   sky: () => choose('sky'),
   ocean: () => choose('ocean'),
   bayRoute: () => choose('bay'),
@@ -345,14 +387,15 @@ function controls() {
     },
     { signal: on },
   )
-  postcard.addEventListener(
-    'close',
-    () => {
-      last = 0
-      request()
-    },
-    { signal: on },
-  )
+  for (const dialog of [postcard, journal.dialog])
+    dialog.addEventListener(
+      'close',
+      () => {
+        last = 0
+        request()
+      },
+      { signal: on },
+    )
   if (!document.fullscreenEnabled) get('full').hidden = true
   document.addEventListener(
     'fullscreenchange',
@@ -375,13 +418,23 @@ function controls() {
     Digit1: 'sky',
     Digit2: 'ocean',
     Digit3: 'bayRoute',
+    Digit4: 'arch',
+    KeyJ: 'book',
     Escape: 'back',
     Enter: 'launch',
   }
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || postcard.open) return
+      if (
+        e.defaultPrevented ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        postcard.open ||
+        journal.dialog.open
+      )
+        return
       if (flying() && pilot.key(e.code, true)) {
         // A quick tap can begin and end between animation frames.
         if (flight.mode !== 'manual' && !paused) {

@@ -1,7 +1,7 @@
 import { Group, MathUtils, Mesh, Vector3 } from 'three'
 import { excursions } from './flight.ts'
 import { humpbackGeometry } from './humpback.ts'
-import { skinMaterial, sprayMesh, wakeMesh } from './whaleMaterials.ts'
+import { skinMaterial, splashMesh, sprayMesh, wakeMesh } from './whaleMaterials.ts'
 
 const { smoothstep } = MathUtils
 // One circuit takes roughly a minute. The calf swims on the inside track,
@@ -64,13 +64,34 @@ export function createPod() {
     calf = swimmer(true)
   group.position.set(excursions.ocean.x, 0, excursions.ocean.z)
   group.add(adult.group, calf.group)
+  const splash = splashMesh()
+  adult.group.add(splash)
   return {
     group,
     adult,
     calf,
-    update(t: number) {
+    update(t: number, breach = -1) {
       adult.update(t)
       calf.update(t)
+      splash.visible = breach > 0.6 && breach < 4.8
+      splash.material.uniforms.age.value = breach
+      adult.wake.material.uniforms.impact.value = breach
+      if (breach < 0 || breach >= 5.6) return
+      const { body, wake, spray } = adult
+      const weight = smoothstep(breach, 0, 0.6) * (1 - smoothstep(breach, 3.74, 5.6))
+      const phase = MathUtils.clamp((breach - 0.44) / 3.34, 0, 1)
+      const arc = 4 * phase * (1 - phase)
+      // Push up nose first, roll onto the pale flank, then fold back under.
+      body.position.y = MathUtils.lerp(body.position.y, -6 + 12.8 * arc, weight)
+      const tip = 0.98 * smoothstep(phase, 0, 0.32) - 1.56 * smoothstep(phase, 0.37, 0.98)
+      body.rotation.z = MathUtils.lerp(body.rotation.z, -tip, weight)
+      body.rotation.x += weight * arc * 1.04
+      const beat = body.material.uniforms.beat.value
+      beat.x += weight * 0.14 * Math.sin(phase * 6.28)
+      beat.y -= weight * 0.21 * arc
+      beat.w -= weight * arc * 0.38
+      wake.material.uniforms.foam.value *= 1 - weight * 0.8
+      spray.visible = false
     },
   }
 }

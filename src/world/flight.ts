@@ -1,4 +1,5 @@
-import { reefAt, spacing } from './waters.ts'
+import { alignGate, archPoint, approachPoint, depth, flyGate, gate, inbound, lateral } from './arch.ts'
+import { archReef, reefAt, spacing } from './waters.ts'
 // Metres, seconds, heading clockwise from -Z. Passes above the cloud deck
 // do not trigger letters on the ground.
 export const route = [
@@ -7,6 +8,7 @@ export const route = [
   { name: '归航灯塔', x: -51, z: -18, radius: 31, height: 33, memory: '灯亮了。灯塔下有一封给你的信。' },
 ] as const
 export const excursions = {
+  arch: gate,
   sky: { name: '云上邮船', x: 25, z: -224, height: 122, radius: 40 },
   ocean: { name: '鲸息海峡', x: 77, z: -446, height: 13, radius: 61 },
 } as const
@@ -35,6 +37,18 @@ export function createFlight() {
     skim: 0,
     escort: 0,
     metGulls: false,
+    departed: false,
+    shores: 0,
+    archApproach: false,
+    passage: 0,
+    inside: false,
+    reachedArch: false,
+    passed: false,
+    wind: 0,
+    swimOffset: -23.7,
+    company: 0,
+    breach: -1,
+    sawLeap: false,
   }
 }
 export type Flight = ReturnType<typeof createFlight>
@@ -48,6 +62,7 @@ export function bearing(f: Flight, point: { x: number; z: number }) {
 
 export function enterFlight(f: Flight, skip = false) {
   Object.assign(f, createFlight())
+  f.departed = true
   f.mode = skip ? 'manual' : 'intro'
   if (skip) {
     f.clock = introDuration
@@ -55,13 +70,30 @@ export function enterFlight(f: Flight, skip = false) {
     f.heading += bearing(f, route[0])
   }
 }
+export function launchNear(f: Flight, course: 'arch' | 'ocean') {
+  enterFlight(f, true)
+  if (course === 'arch') Object.assign(f, archPoint(57), { y: 12, heading: inbound })
+  else Object.assign(f, { x: excursions.ocean.x, y: 13, z: excursions.ocean.z + 78, heading: 0 })
+  f.departed = false
+  f.bank = 0
+  f.clock = 8
+  f.swimOffset = 10
+  navigate(f, course)
+  f.archApproach = false
+}
+
 export function destination(f: Flight) {
+  if (f.course === 'arch' && f.archApproach) return approachPoint
   if (f.course !== 'bay') return excursions[f.course]
   return route[f.visited] ?? (f.away ? route[2] : undefined)
 }
 export function navigate(f: Flight, course: Course) {
   if (f.mode === 'ready') return
   f.course = course
+  f.archApproach =
+    course === 'arch' &&
+    !f.passage &&
+    Math.hypot(f.x - approachPoint.x, f.z - approachPoint.z) > approachPoint.radius
   f.mode = destination(f) ? 'guide' : 'manual'
 }
 export function toggleGuide(f: Flight) {
@@ -82,7 +114,7 @@ const obstacles = [
   [28, -36, 7, 3, 0.75],
   [-39, -68, 7, 3, 0.75],
 ]
-export function clearance(x: number, z: number) {
+export function clearance(x: number, z: number, passage = 0) {
   let floor = 1.35
   for (const [cx, cz, top, radius, slope] of obstacles) {
     const d = Math.hypot(x - cx, z - cz)
@@ -90,7 +122,7 @@ export function clearance(x: number, z: number) {
   }
   if (Math.abs(x) > 100 || Math.abs(z) > 100) {
     const reef = reefAt(Math.round(x / spacing), Math.round(z / spacing))
-    if (reef.present)
+    if (reef.present && !(passage && reef === archReef))
       floor = Math.max(
         floor,
         reef.scale * 17 - Math.max(0, Math.hypot(x - reef.x, z - reef.z) - reef.scale * 19) * 0.66,
@@ -111,6 +143,17 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
   const offshore = clamp((distance - 105) / 140, 0, 1)
   const high = clamp((f.y - 15) / 55, 0, 1)
   const waypoint = route[f.visited]
+  const archRange = Math.hypot(f.x - gate.x, f.z - gate.z)
+  // Make a second pass if a high or sideways arrival missed the channel.
+  if (f.course === 'arch' && f.mode === 'guide' && !f.passage) {
+    if (archRange < 27) f.archApproach = true
+    if (f.y < 22 && Math.hypot(f.x - approachPoint.x, f.z - approachPoint.z) < approachPoint.radius)
+      f.archApproach = false
+  }
+  if (!f.passage && archRange < 65 && (f.mode === 'manual' || f.course === 'arch')) alignGate(f)
+  f.wind = Math.max(0, f.wind - dt)
+  if (f.breach >= 0) f.breach += dt
+  if (f.breach >= 2.22) f.sawLeap = true
   const target = destination(f)
   const guided = f.mode !== 'manual'
   if (guided && target) {
@@ -118,9 +161,21 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
     steer = clamp(angle * 1.65, -1, 1)
     if (f.mode === 'intro') steer = clamp(steer, -0.32, 0.32)
     const maxLift = f.course === 'sky' ? 1 : 0.72
-    const dive = f.y > 37 ? -0.98 : -0.42
+    const dive = f.y > 37 || f.course === 'arch' ? -0.98 : -0.42
     lift = clamp((target.height - f.y) * 0.12, dive, maxLift)
   }
+  if (f.passage) {
+    const d = depth(f) * f.passage
+    const assist = clamp((46 - Math.abs(d)) / 26, 0, 1)
+    const line = inbound + (f.passage < 0 ? Math.PI : 0)
+    const correction = Math.atan2(-lateral(f) * f.passage, Math.max(8, d * 0.57))
+    const aim = clamp(wrap(line + correction - f.heading) * 2.6, -1, 1)
+    steer = steer * (1 - assist) + aim * assist
+    if (d > -6)
+      lift = lift * (1 - assist) + clamp((gate.height - f.y) * 0.27 + 0.04, -0.85, 0.5) * assist
+  }
+  if (f.wind > 0 && lift >= 0 && !guided)
+    lift = Math.max(lift, 0.84 * Math.sin((Math.PI * f.wind) / 5.5))
   f.turn = approach(f.turn, steer * 1.02, 4.4, dt)
   f.heading = wrap(f.heading + f.turn * dt)
   f.bank = approach(f.bank, -f.turn * 0.57, 5, dt)
@@ -129,16 +184,31 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
   const { sky, ocean } = excursions
   const seaRange = Math.hypot(f.x - ocean.x, f.z - ocean.z, f.y - ocean.height)
   const mailRange = Math.hypot(f.x - sky.x, f.z - sky.z + 47, f.y - sky.height)
-  const sightseeing = clamp((Math.min(seaRange, mailRange) - 42) / 90, 0, 1)
+  const sightseeing = clamp(
+    (Math.min(seaRange, mailRange, f.course === 'arch' || f.passage ? archRange - 20 : Infinity) - 42) /
+      90,
+    0,
+    1,
+  )
   const cruise =
     7.5 +
     9.5 * openWater * sightseeing -
     (2.3 - high * 1.7) * lift -
     (0.48 + openWater * 2) * Math.abs(f.turn)
-  f.speed = approach(f.speed, cruise, f.clock < 2 ? 0.95 : 1.7, dt)
+  const leap = f.breach >= 0 && f.breach < 4
+  const windSpeed = 6 * Math.sin((Math.PI * f.wind) / 5.5)
+  f.speed = approach(
+    f.speed,
+    leap ? Math.min(cruise, 4.3) : cruise + windSpeed,
+    f.clock < 2 ? 0.95 : 1.7,
+    dt,
+  )
   f.x += Math.sin(f.heading) * f.speed * dt
   f.z -= Math.cos(f.heading) * f.speed * dt
-  const floor = clearance(f.x, f.z)
+  const floor = Math.max(
+    clearance(f.x, f.z, f.passage),
+    leap ? Math.min(1 + f.breach * 5, 17) - Math.max(0, seaRange - 26) * 0.55 : 0,
+  )
   const water = floor < 1.4
   const rise = clamp((floor + (water ? 0.42 : 2.6) - f.y) * 0.32, 0, 0.84)
   // Lift tapers gently in the thin air. No boundary steers the aircraft.
@@ -146,11 +216,18 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
   const pitch = Math.max(climb - 0.028 + Math.sin(f.clock * 1.5) * 0.014, rise > 0 ? rise : -0.75)
   f.pitch = approach(f.pitch, pitch, 3.8, dt)
   f.y = Math.max(floor, f.y + f.speed * Math.sin(f.pitch) * dt)
+  if (f.passage) flyGate(f)
+  if (archRange < 44 && f.y < 35) f.reachedArch = true
+  if (f.shores !== 7)
+    for (let i = 0; i < route.length; i++) {
+      const p = route[i]
+      if (f.y < 65 && Math.hypot(f.x - p.x, f.z - p.z) < p.radius) f.shores |= 1 << i
+    }
   f.farthest = Math.max(f.farthest, distance)
   if (f.y >= 105) f.clouds = true
   // A voluntary low pass calls two gulls. Climb to invite them back later.
   f.escort = Math.max(0, f.escort - dt)
-  if (!guided && water && f.y < 4.5) {
+  if (!guided && water && !f.passage && f.y < 4.5) {
     if (f.skim < 2) {
       f.skim += dt
       if (f.skim >= 2 && !f.escort) {
@@ -167,7 +244,13 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
     f.skyFirst = !f.whales
     f.balloons = true
   }
-  if (atOcean) f.whales = true
+  if (atOcean && f.course !== 'arch') f.whales = true
+  if (f.breach < 0) {
+    if (atOcean && f.y < 27 && !f.passage && f.course !== 'arch') {
+      f.company += dt
+      if (f.company >= 3.1 && Math.abs(bearing(f, ocean)) < 1.35) f.breach = 0
+    } else f.company = 0
+  }
   if ((f.course === 'sky' && atSky) || (f.course === 'ocean' && atOcean)) {
     f.course = 'bay'
     f.mode = 'manual'
