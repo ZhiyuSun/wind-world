@@ -93,11 +93,11 @@ export function clearance(x: number, z: number) {
     if (reef.present)
       floor = Math.max(
         floor,
-        reef.scale * 15 - Math.max(0, Math.hypot(x - reef.x, z - reef.z) - reef.scale * 19) * 0.66,
+        reef.scale * 17 - Math.max(0, Math.hypot(x - reef.x, z - reef.z) - reef.scale * 19) * 0.66,
       )
     floor = Math.max(
       floor,
-      7 - Math.max(0, Math.hypot(x - excursions.ocean.x, z - excursions.ocean.z) - 35) * 0.55,
+      9.5 - Math.max(0, Math.hypot(x - excursions.ocean.x, z - excursions.ocean.z) - 35) * 0.55,
     )
   }
   return floor

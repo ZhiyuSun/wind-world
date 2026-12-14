@@ -1,6 +1,6 @@
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
-import { views, outlook } from './world/views.ts'
+import { shotNames as shots, whaleView, reefView } from './world/views.ts'
 import {
   advanceFlight,
   bearing,
@@ -21,18 +21,18 @@ const world = get('world'),
   canvas = get<HTMLCanvasElement>('bay')
 const painting = get<HTMLImageElement>('painting')
 const postcard = get<HTMLDialogElement>('postcard')
+const locationView = new URLSearchParams(location.search).get('view')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const sound = createSound()
 const flight = createFlight()
 const pilot = pilotInput(get('stick'))
-const shots = [outlook, ...views.map((v) => v.name)]
 const events = new AbortController()
 const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const pausedNow = () => paused || postcard.open
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
-  shot = 0,
+  shot = locationView === 'whales' ? whaleView : locationView === 'reef' ? reefView : 0,
   elapsed = 0,
   last = 0,
   raf = 0,
@@ -230,6 +230,9 @@ function move() {
 function updateShot(delta: number) {
   shot = (shot + delta + shots.length) % shots.length
   get('shot').textContent = shots[shot]
+  get('chapterName').textContent = shot >= reefView ? shots[shot] : '初晴海湾'
+  get('chapterTag').textContent =
+    shot === reefView ? 'ECHO ARCH' : shot === whaleView ? 'WHALE SOUND' : 'BAY OF FIRST LIGHT'
   get('steps').replaceChildren(
     ...shots.map((_, i) => {
       const dash = document.createElement('i')
@@ -529,6 +532,7 @@ async function start() {
     } catch {
       /* Storage is optional. */
     }
+    bay.setView(shot)
     bay.draw(0, 0, flight, true)
     controls()
     get<HTMLButtonElement>('launch').disabled = false

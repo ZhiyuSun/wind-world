@@ -1,3 +1,8 @@
+import { Vector3 } from 'three'
+import { archReef } from './waters.ts'
+import { whalePath } from './whales.ts'
+import { excursions } from './flight.ts'
+
 // eye, point of interest and vertical field of view (metres / degrees).
 export const views = [
   { name: '迎风望海', eye: [0, 4.4, 13.8], target: [0, 2.94, -6], fov: 43 },
@@ -34,3 +39,38 @@ export function vista(aspect: number) {
   }
 }
 export const follow = { distance: 8.2, height: 2.32, fov: 57 }
+
+// Stay in the adult whale's frame of reference. The long portrait lens
+// looks more along the spine to keep the tail and the calf in view.
+export const reefView = views.length + 1
+export const whaleView = views.length + 2
+export const shotNames = [outlook, ...views.map((v) => v.name), '回声石门', '鲸息海峡']
+const leader = new Vector3()
+export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const heading = whalePath(t, false, leader)
+  const narrow = Math.max(0, Math.min(1, (1.52 - aspect) / 1.08))
+  const orbit = 0.48 + 0.28 * Math.sin(t * 0.162) + 0.51 * narrow
+  const distance = 24.5 + 11 * narrow + 15 * Math.max(0, 0.81 / aspect - 1)
+  const x = leader.x + excursions.ocean.x,
+    z = leader.z + excursions.ocean.z
+  eye.set(
+    x - distance * Math.sin(orbit - heading),
+    7.1 + 3.2 * narrow + 1.58 * Math.sin(0.31 * t),
+    z + distance * Math.cos(orbit - heading),
+  )
+  target.set(x - 0.9 * Math.cos(heading), 1.7 + 1.1 * narrow, z + 0.9 * Math.sin(heading))
+  return 43 + narrow * 16
+}
+
+export function reefFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const narrow = Math.max(0, Math.min(1, (1.62 - aspect) / 1.16))
+  const orbit = archReef.angle + 0.2 + 0.275 * Math.sin(t * 0.12)
+  const r = archReef.scale * (40 + 29 * narrow + 18 * Math.max(0, 0.81 / aspect - 1))
+  eye.set(
+    archReef.x + r * Math.sin(orbit),
+    9.1 + 6 * narrow + Math.sin(0.17 * t) * 2,
+    archReef.z + r * Math.cos(orbit),
+  )
+  target.set(archReef.x, 6.77, archReef.z)
+  return 42 + 18 * narrow
+}

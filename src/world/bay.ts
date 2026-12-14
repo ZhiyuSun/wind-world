@@ -4,7 +4,17 @@ import { createSea } from './sea.ts'
 import { createFleet, createFlock } from './sailing.ts'
 import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
-import { follow, framing, pixelRatio, views, vista } from './views.ts'
+import {
+  follow,
+  framing,
+  pixelRatio,
+  shotNames,
+  vista,
+  whaleFrame,
+  whaleView,
+  reefView,
+  reefFrame,
+} from './views.ts'
 import { clearance, launch, type Flight } from './flight.ts'
 
 export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
@@ -29,7 +39,8 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   const chase = new Vector3(),
     focus = new Vector3()
   let index = 0
-  const shot = () => (index === 0 ? vista(camera.aspect) : framing(index - 1, camera.aspect))
+  const shot = () =>
+    index === 0 || index >= reefView ? vista(camera.aspect) : framing(index - 1, camera.aspect)
   let frame = shot()
   let yaw = 0,
     pitch = 0,
@@ -53,19 +64,29 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     sea.mirror.setSize(Math.ceil(w * dpr * 0.54), Math.ceil(h * dpr * 0.54))
   }
 
+  let cut = false
   function setView(id: number) {
-    index = MathUtils.euclideanModulo(id, views.length + 1)
+    const previous = index
+    index = MathUtils.euclideanModulo(id, shotNames.length)
+    // Do not fly the camera through the whole bay between distant shots.
+    cut = previous >= reefView && index !== previous
     frame = shot()
     aimX = aimY = 0
     aimZoom = 1
   }
 
   function viewpoint(t: number, dt: number, snap: boolean) {
-    const ease = snap ? 1 : 1 - Math.exp(-dt * 3.1)
+    const ease = snap || cut ? 1 : 1 - Math.exp(-dt * 3.1)
+    cut = false
     const input = snap ? 1 : 1 - Math.exp(-dt * 10)
     position.lerp(look.fromArray(frame.eye), ease)
     target.lerp(look.fromArray(frame.target), ease)
-    camera.fov = MathUtils.lerp(camera.fov, frame.fov, ease)
+    camera.fov =
+      index === whaleView
+        ? whaleFrame(t, camera.aspect, position, target)
+        : index === reefView
+          ? reefFrame(t, camera.aspect, position, target)
+          : MathUtils.lerp(camera.fov, frame.fov, ease)
     yaw = MathUtils.lerp(yaw, aimX, input)
     pitch = MathUtils.lerp(pitch, aimY, input)
     zoom = MathUtils.lerp(zoom, aimZoom, input)
@@ -158,6 +179,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       aimZoom = MathUtils.clamp(aimZoom * factor, 0.82, 1.94)
     },
     dispose() {
+      horizon.dispose()
       scene.traverse((obj) => {
         if (obj instanceof Mesh) {
           obj.geometry.dispose()
