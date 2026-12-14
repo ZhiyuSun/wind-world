@@ -2,7 +2,7 @@ import { timePanel } from './ui/time.ts'
 import { lighting } from './world/daylight.ts'
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
-import { isletView, shotNames as regularShots, whaleView, reefView } from './world/views.ts'
+import { windView, isletView, shotNames as regularShots, whaleView, reefView } from './world/views.ts'
 import {
   excursions,
   advanceFlight,
@@ -45,13 +45,15 @@ const pausedNow = () => paused || postcard.open || journal.dialog.open
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
   shot =
-    locationView === 'islet'
-      ? isletView
-      : locationView === 'whales'
-        ? whaleView
-        : locationView === 'reef'
-          ? reefView
-          : 0,
+    locationView === 'wind'
+      ? windView
+      : locationView === 'islet'
+        ? isletView
+        : locationView === 'whales'
+          ? whaleView
+          : locationView === 'reef'
+            ? reefView
+            : 0,
   elapsed = 0,
   last = 0,
   raf = 0,
@@ -72,8 +74,8 @@ function storeLetter() {
   }
 }
 const handoff = get('handoff')
-const compass = get('compass'),
-  range = get('range')
+const compass = document.querySelector<SVGSVGElement>('#compass')!
+const range = get('range')
 const guide = get('guide'),
   hint = get('hint')
 const pointers = new Map<number, PointerEvent>()
@@ -121,6 +123,7 @@ function readLetter() {
   reply.value = letter?.reply ?? ''
   replyBox.hidden = !letter
   replyBox.open = false
+  sound.wind(0, 0)
   postcard.showModal()
   postcard.scrollTop = 0
   last = 0
@@ -145,21 +148,37 @@ function refreshFlight() {
   const overIsland =
     flight.island && flight.nearIsland && flight.mode === 'manual' && flight.course === 'bay'
   const bayRoute = flight.course === 'bay'
-  get('place').textContent = overIsland ? excursions.islet.name : (dest?.name ?? '自由飞行')
-  get('progress').textContent = overIsland
-    ? '地图之外　·　自由探索'
-    : !bayRoute
-      ? '风的邀请　·　自由探索'
-      : flight.visited < route.length
-        ? '海风来信　0' + (flight.visited + 1) + ' / 03'
-        : '海风来信　·　已送达'
+  const riding =
+    flight.mode === 'manual' &&
+    bayRoute &&
+    !overIsland &&
+    (flight.rising || (shot === windView && flight.clock < 14))
+  get('place').textContent = riding
+    ? flight.rising
+      ? '上升气流'
+      : '风车草坡'
+    : overIsland
+      ? excursions.islet.name
+      : (dest?.name ?? '自由飞行')
+  get('progress').textContent = riding
+    ? '风的形状　·　自由飞行'
+    : overIsland
+      ? '地图之外　·　自由探索'
+      : !bayRoute
+        ? '风的邀请　·　自由探索'
+        : flight.visited < route.length
+          ? '海风来信　0' + (flight.visited + 1) + ' / 03'
+          : '海风来信　·　已送达'
   for (const id of ['sky', 'ocean', 'arch'])
     get(id).setAttribute('aria-pressed', String(flight.course === id))
   get('bayRoute').hidden = bayRoute && !dest
   guide.textContent = flight.mode === 'guide' ? '接管飞行' : '自动领航'
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
-  compass.hidden = range.hidden = !dest || overIsland
-  if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
+  range.hidden = !dest || overIsland || riding
+  compass.toggleAttribute('hidden', range.hidden)
+  if (flight.rising && flight.mode === 'manual') hint.textContent = '松手乘风，持续向一侧转弯可盘旋'
+  else if (riding) hint.textContent = '朝盘旋的海鸟飞，试着松开手'
+  else if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
   else if (flight.passage) hint.textContent = '沿着风的方向，穿过石门'
   else if (overIsland)
     hint.textContent = flight.ringing < 0 ? '拉高一点，试着和黄风筝并肩飞' : '风铃还在响。去手记看看吧'
@@ -182,6 +201,7 @@ function refreshFlight() {
 }
 
 function updateCompass() {
+  if (range.hidden) return
   const current = destination(flight)
   if (!current) return
   compass.style.transform = 'rotate(' + bearing(flight, current) + 'rad)'
@@ -209,10 +229,13 @@ function tick(dt: number) {
     ringing,
     kiteSeen,
     nearIsland,
+    rising,
   } = flight
   advanceFlight(flight, dt, pilot.turn(), pilot.lift())
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
+    rising !== flight.rising ||
+    (shot === windView && flight.clock >= 14 && flight.clock - dt < 14) ||
     nearIsland !== flight.nearIsland ||
     island !== flight.island ||
     (ringing < 0 && flight.ringing >= 0) ||
@@ -291,6 +314,9 @@ function render(now: number) {
     sound.evening(time.clock.hour)
     if (flying()) tick(dt)
   }
+  if (flying() && !pausedNow())
+    sound.wind(flight.speed, flight.current + Math.sin((Math.PI * flight.wind) / 5.5))
+  else sound.wind(0, 0)
   const snap = pausedNow() && (motion.matches || now >= settle)
   bay?.setHour(time.clock.hour)
   bay?.draw(elapsed, dt, flight, snap)
@@ -308,17 +334,19 @@ function updateShot(delta: number) {
   const count = journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
   shot = (shot + delta + count) % count
   get('shot').textContent = shots[shot]
-  get('launchText').textContent = shot >= reefView ? '从这里起飞' : '乘风起飞'
+  get('launchText').textContent = shot >= windView ? '从这里起飞' : '乘风起飞'
   get('launch').title = get('launchText').textContent + ' · Enter'
-  get('chapterName').textContent = shot >= reefView ? shots[shot] : '初晴海湾'
+  get('chapterName').textContent = shot >= windView ? shots[shot] : '初晴海湾'
   get('chapterTag').textContent =
-    shot === isletView
-      ? 'WIND CHIME ISLE'
-      : shot === reefView
-        ? 'ECHO ARCH'
-        : shot === whaleView
-          ? 'WHALE SOUND'
-          : 'BAY OF FIRST LIGHT'
+    shot === windView
+      ? 'WINDMILL MEADOW'
+      : shot === isletView
+        ? 'WIND CHIME ISLE'
+        : shot === reefView
+          ? 'ECHO ARCH'
+          : shot === whaleView
+            ? 'WHALE SOUND'
+            : 'BAY OF FIRST LIGHT'
   get('steps').replaceChildren(
     ...shots.slice(0, count).map((_, i) => {
       const dash = document.createElement('i')
@@ -338,9 +366,13 @@ function hide() {
 function launch() {
   if (flying()) return
   pilot.clear()
-  if (shot >= reefView)
-    launchNear(flight, shot === isletView ? 'islet' : shot === reefView ? 'arch' : 'ocean')
+  if (shot >= windView)
+    launchNear(
+      flight,
+      shot === windView ? 'wind' : shot === isletView ? 'islet' : shot === reefView ? 'arch' : 'ocean',
+    )
   else enterFlight(flight, motion.matches)
+  flight.weatherOffset = elapsed - flight.clock
   paused = false
   last = 0
   refreshPause()
@@ -388,6 +420,7 @@ const actions: Record<string, () => void> = {
     notice('')
     time.close()
     get('revisit').textContent = flying() ? (flight.nearIsland ? '继续飞行' : '领航回岛') : '去岛边观景'
+    sound.wind(0, 0)
     journal.open()
     last = 0
   },

@@ -32,8 +32,36 @@ function buildSurf() {
     swell.start()
     source.connect(filter).connect(layer).connect(master)
   }
+  // Air over the paper edge. Reuse the noise buffer and ease every change
+  // on the audio clock so that slow render frames cannot click.
+  const rush = ctx.createBiquadFilter(),
+    level = ctx.createGain()
+  rush.type = 'bandpass'
+  rush.Q.value = 0.87
+  level.gain.value = 0
+  source.connect(rush).connect(level).connect(master)
+  let lastSpeed = -1,
+    lastLift = -1
+  function wind(speed: number, lift: number) {
+    if (
+      Math.abs(speed - lastSpeed) < 0.07 &&
+      Math.abs(lift - lastLift) < 0.012 &&
+      (speed > 0 || lastSpeed === 0)
+    )
+      return
+    lastSpeed = speed
+    lastLift = lift
+    const pace = Math.min(1, speed / 23)
+    const now = ctx.currentTime
+    rush.frequency.setTargetAtTime(340 + pace * 1210 + lift * 690, now, 0.14)
+    level.gain.setTargetAtTime(
+      speed > 0 ? 0.24 * pace * pace + 0.104 * lift : 0,
+      now,
+      speed > 0 ? 0.21 : 0.075,
+    )
+  }
   source.start()
-  return { ctx, master, evening: createEvening(ctx, master) }
+  return { ctx, master, wind, evening: createEvening(ctx, master) }
 }
 
 export function createSound() {
@@ -57,6 +85,9 @@ export function createSound() {
       return enabled
     },
     sync,
+    wind(speed: number, lift: number) {
+      if (enabled && !document.hidden) surf?.wind(speed, lift)
+    },
     evening(hour: number) {
       if (enabled && !document.hidden) surf?.evening(hour)
     },

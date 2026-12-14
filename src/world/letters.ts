@@ -40,6 +40,9 @@ export function writeLetter(f: Flight, reply = ''): Letter {
       '你钻进云里，我就看不见你了。后来云开了个小洞，里面居然有艘船。它肚子上画着信封，是来接我们的吗？'
   else if (f.clouds)
     memory = '你钻进云里好久。我用手把太阳挡住，仰着头，仰得脖子都酸了。云上面也有影子吗？'
+  else if (f.soared)
+    memory =
+      '我趴在窗台上，想数数那只海鸥拍几下翅膀才能飞过风车。数了半天，一下也没拍。你偷偷跟它学的吧？'
   else if (f.farthest > 240)
     memory = '你飞过最后一座小岛以后，望远镜里就只剩下蓝色。我把镜筒倒过来，试试看能不能再多装一点海。'
   else if (f.metGulls)

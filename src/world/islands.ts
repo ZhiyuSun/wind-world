@@ -1,3 +1,5 @@
+import { meadow } from './meadow.ts'
+import { swell } from './breeze.ts'
 import { Group } from 'three'
 import { parts, type Point } from './geometry.ts'
 import { sunlight } from './sunlight.ts'
@@ -556,6 +558,8 @@ function settlement(town: boolean) {
       y = ground(x, z)
     if (occupied.some(([a, b, d]) => Math.hypot(x - a, z - b) < d + 0.75)) continue
     if (path.some(([a, b, w]) => Math.hypot(x - a, z - b) < w + 1.06)) continue
+    // Keep the sea-facing slope open between the track and the two mills.
+    if (!town && z > -2 && Math.abs(x) < 16 && (z > 2 || x > 0)) continue
     const tall = rand() < 0.24
     const h = tall ? 3.9 + rand() * 4.35 : 1.34 + rand() * 3.1
     if (r < radius * 0.87) shade(x + 0.44, z - 0.12, tall ? 1.27 : h * 0.58)
@@ -593,12 +597,15 @@ function settlement(town: boolean) {
     group.add(m)
     return m
   })
+  const field = meadow(radius, ground, occupied, path, town)
+  group.add(field.mesh)
   const village = finish()
   sunlight(village)
   group.add(village, light)
   return {
     group,
     update(t: number, lit: boolean, lamps = 0) {
+      field.update(t)
       if (town) {
         light.visible = lit || lamps > 0
         light.material.opacity = lit ? 1 : lamps
@@ -607,7 +614,10 @@ function settlement(town: boolean) {
         m.material.opacity = Math.max(0, Math.min(1, lamps * 2.1 - i * 0.52))
         m.visible = m.material.opacity > 0
       })
-      rotors.forEach((r, i) => (r.rotation.z = t * (0.45 + i * 0.089) + i))
+      rotors.forEach((r, i) => {
+        const breeze = swell(group.position.x + r.position.x, group.position.z + r.position.z, t)
+        r.rotation.z = t * (0.51 + i * 0.089) + i + 0.091 * breeze
+      })
     },
   }
 }

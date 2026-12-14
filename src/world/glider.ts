@@ -50,8 +50,10 @@ function ribbon(side: number) {
   const colors = new BufferAttribute(new Float32Array(count * 8), 4)
   const indices: number[] = []
   const track = Array.from({ length: count }, () => new Vector3())
-  const point = new Vector3()
-  let last = -Infinity
+  const point = new Vector3(),
+    previous = new Vector3()
+  let last = -Infinity,
+    frameTime = -Infinity
   for (let i = 0; i < count; i++) {
     const j = i * 2
     for (const k of [j, j + 1]) colors.setXYZW(k, 1, 0.99, 0.83, 0.64 * (1 - i / (count - 1)) ** 2)
@@ -70,20 +72,26 @@ function ribbon(side: number) {
     }),
   )
   mesh.frustumCulled = false
-  function update(t: number, plane: Mesh) {
+  function update(t: number, plane: Mesh, pressure: number) {
+    mesh.material.opacity = 0.6 + 0.4 * pressure
     point.set(side * 1.6, 0.265, 1.29).applyMatrix4(plane.matrixWorld)
-    if (t < last || t - last > 0.25) {
+    if (t < frameTime || t - frameTime > 0.25) {
       for (const v of track) v.copy(point)
-      last = t
+      last = frameTime = t
+      previous.copy(point)
     }
-    if (t - last >= 0.02) {
-      for (let i = count - 1; i > 0; i--) track[i].copy(track[i - 1])
-      last = t
+    // Fixed sampling interval keeps a low-frame-rate trail from stretching.
+    while (t - last >= 0.02) {
+      last += 0.02
+      for (let i = count - 1; i > 1; i--) track[i].copy(track[i - 1])
+      track[1].lerpVectors(previous, point, (last - frameTime) / (t - frameTime))
     }
+    previous.copy(point)
+    frameTime = t
     track[0].copy(point)
     for (let i = 0; i < count; i++) {
       const p = track[i],
-        r = 0.023 + (0.043 * i) / count
+        r = (0.02 + (0.043 * i) / count) * (1 + 0.9 * pressure)
       positions.setXYZ(2 * i, p.x - r, p.y + r, p.z)
       positions.setXYZ(2 * i + 1, p.x + r, p.y - r, p.z)
     }
@@ -101,19 +109,20 @@ export function createGlider() {
     plane,
     update(f: Flight, t: number) {
       const idle = f.mode === 'ready'
-      const wave = idle ? 0.17 : 0.053
+      const pressure = Math.min(1, f.current + f.momentum * 0.14 + Math.sin((Math.PI * f.wind) / 5.5))
+      const wave = idle ? 0.17 : 0.053 + pressure * 0.09
       plane.scale.setScalar(1 - 0.28 * Math.min(1, f.clock / 3))
       plane.position.set(f.x, f.y + wave * Math.sin(t * 1.07), f.z)
       plane.rotation.set(
         f.pitch + 0.045 * Math.cos(0.92 * t),
         -f.heading,
-        f.bank + 0.06 * Math.sin(0.75 * t),
+        f.bank + 0.06 * Math.sin(0.75 * t) + pressure * 0.063 * Math.sin(t * 3.74),
         'YXZ',
       )
       plane.updateMatrixWorld()
       for (const trail of trails) {
         trail.mesh.visible = !idle
-        trail.update(f.clock, plane)
+        trail.update(f.clock, plane, pressure)
       }
     },
   }

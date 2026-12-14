@@ -44,9 +44,10 @@ export const follow = { distance: 8.2, height: 2.32, fov: 57 }
 
 // Stay in the adult whale's frame of reference. The long portrait lens
 // looks more along the spine to keep the tail and the calf in view.
-export const reefView = views.length + 1
-export const whaleView = views.length + 2
-export const shotNames = [outlook, ...views.map((v) => v.name), '回声石门', '鲸息海峡']
+export const windView = views.length + 1
+export const reefView = views.length + 2
+export const whaleView = views.length + 3
+export const shotNames = [outlook, ...views.map((v) => v.name), '风车草坡', '回声石门', '鲸息海峡']
 const leader = new Vector3()
 export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
   const heading = whalePath(t, false, leader)
@@ -143,4 +144,15 @@ export function kiteFrame(f: Flight, aspect: number, heading: number, eye: Vecto
   eye.z += Math.cos(heading) * pull
   eye.y += mix * 3.3
   target.lerp(kiteFocus, 0.35 * mix)
+}
+
+export function windFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const narrow = MathUtils.clamp((1.5 - aspect) / 1.05, 0, 1)
+  const a = 0.16 * Math.sin(t * 0.105)
+  eye.set(72 + 11 * a, 9.8 + 1.4 * narrow + 0.35 * Math.sin(t * 0.21), -67 + 9 * narrow)
+  target.set(53 + 8 * narrow + 2 * a, 13.4 + 1.18 * narrow, -93)
+  return 56 + 9 * narrow
+}
+export function windPull(f: Flight) {
+  return Math.min(1, f.current * 0.92 + f.momentum * 0.12 + 0.41 * Math.sin((Math.PI * f.wind) / 5.5))
 }

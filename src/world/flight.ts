@@ -1,3 +1,4 @@
+import { east, south, liftAt, windStart } from './breeze.ts'
 import { islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import type { Lighting } from './daylight.ts'
 import { alignGate, archPoint, approachPoint, depth, flyGate, gate, inbound, lateral } from './arch.ts'
@@ -55,6 +56,12 @@ export function createFlight() {
     reachedArch: false,
     passed: false,
     wind: 0,
+    current: 0,
+    momentum: 0,
+    weatherOffset: 0,
+    rising: false,
+    gained: 0,
+    soared: false,
     swimOffset: -23.7,
     company: 0,
     breach: -1,
@@ -90,16 +97,17 @@ export function enterFlight(f: Flight, skip = false) {
     f.heading += bearing(f, route[0])
   }
 }
-export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet') {
+export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet' | 'wind') {
   enterFlight(f, true)
-  if (course === 'arch') Object.assign(f, archPoint(57), { y: 12, heading: inbound })
+  if (course === 'wind') Object.assign(f, windStart)
+  else if (course === 'arch') Object.assign(f, archPoint(57), { y: 12, heading: inbound })
   else if (course === 'islet') Object.assign(f, { x: islet.x + 10, y: 17, z: islet.z + 90, heading: 0 })
   else Object.assign(f, { x: excursions.ocean.x, y: 13, z: excursions.ocean.z + 78, heading: 0 })
   f.departed = false
   f.bank = 0
   f.clock = 8
   f.swimOffset = 10
-  if (course !== 'islet') navigate(f, course)
+  if (course !== 'islet' && course !== 'wind') navigate(f, course)
   f.archApproach = false
 }
 
@@ -248,9 +256,29 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
     0,
     1,
   )
+  // Upwind passes trade a little ground speed for lift. The pilot keeps the
+  // heading. Diving through a column always wins over the rising air.
+  const free = !guided && !f.passage && !f.wind
+  const air = liftAt(f.x, f.y, f.z, f.clock + f.weatherOffset)
+  f.current = approach(f.current, air, 3.6, dt)
+  const flow = free ? f.current : 0
+  const tail = east * Math.sin(f.heading) - south * Math.cos(f.heading)
+  f.rising = flow > (f.rising ? 0.1 : 0.19) && lift > -0.45
+  // Only actual height loss earns speed. Pulling up spends it faster
+  // than gliding level, with a cap on airspeed in long descents.
+  const diving = free && lift < 0 && f.y > 2.1
+  const dive = diving ? Math.max(0, -Math.sin(f.pitch)) * f.speed : 0
+  f.momentum = approach(
+    f.momentum,
+    Math.min(6.4, dive * 0.69),
+    dive > 0 ? 1.18 : guided ? 2.2 : 0.44 + Math.max(lift, 0) * 0.88,
+    dt,
+  )
   const cruise =
     7.5 +
-    9.5 * openWater * sightseeing -
+    9.5 * openWater * sightseeing +
+    f.momentum +
+    flow * tail * 1.65 -
     (2.3 - high * 1.7) * lift -
     (0.48 + openWater * 2) * Math.abs(f.turn)
   const leap = f.breach >= 0 && f.breach < 4
@@ -271,9 +299,21 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
   const rise = clamp((floor + (water ? 0.42 : 2.6) - f.y) * 0.32, 0, 0.84)
   // Lift tapers gently in the thin air. No boundary steers the aircraft.
   const climb = lift > 0 ? lift * (0.68 + high * 0.09) * clamp((178 - f.y) / 24, 0, 1) : lift * 0.68
-  const pitch = Math.max(climb - 0.028 + Math.sin(f.clock * 1.5) * 0.014, rise > 0 ? rise : -0.75)
+  const updraft = flow * (5.8 - tail * 2.45) * clamp(1 + lift * 2.2, 0, 1)
+  const slope = Math.atan2(updraft, Math.max(f.speed, 5))
+  const pitch = Math.max(
+    Math.min(0.96, climb + slope * (1 - 0.68 * Math.max(lift, 0))) -
+      0.028 +
+      Math.sin(f.clock * 1.5) * 0.014,
+    rise > 0 ? rise : -0.75,
+  )
   f.pitch = approach(f.pitch, pitch, 3.8, dt)
+  const before = f.y
   f.y = Math.max(floor, f.y + f.speed * Math.sin(f.pitch) * dt)
+  if (f.rising && !f.soared) {
+    f.gained += Math.max(0, Math.min(updraft * dt, f.y - before))
+    if (f.gained >= 13) f.soared = true
+  } else if (!f.soared) f.gained = 0
   if (f.passage) flyGate(f)
   if (archRange < 44 && f.y < 35) f.reachedArch = true
   if (f.shores !== 7)

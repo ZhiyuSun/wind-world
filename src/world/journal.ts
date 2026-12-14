@@ -62,6 +62,12 @@ export const pages = {
     '出了石门，海鸟和我被同一阵风托了起来。',
     'M8 16h14a4 4 0 1 0-4-4 M10 20h18a3 3 0 1 0-3-3 M7 24h13a4 4 0 1 1-4 4',
   ],
+  soaring: [
+    '不拍翅膀的鸟',
+    '奇遇',
+    '海鸥把翅膀摊平，我也跟着试了试。再低头，海面已经离我好远了。',
+    'M6 15q6-4 14 4 7-8 14-4 M10 22h14c5 0 5-4 2-4 M7 26h14c6 0 5 6 1 5 M12 30h4 M11 10q3-2 6 1 3-4 6-3',
+  ],
   sunset: [
     '追上落日',
     '奇遇',
@@ -119,6 +125,8 @@ export function reached(f: Flight, id: Page) {
       return f.clouds
     case 'wind':
       return f.passed
+    case 'soaring':
+      return f.soared
     case 'sunset':
       return f.sawSunset
     case 'beacon':

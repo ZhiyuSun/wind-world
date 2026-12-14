@@ -1,6 +1,9 @@
+import { columns, centerX, centerZ, swell } from './breeze.ts'
 import { inbound } from './arch.ts'
 import { archReef } from './waters.ts'
 import {
+  type Vector3,
+  MathUtils,
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -200,9 +203,10 @@ export function createFleet() {
   })
   const update = (time: number) => {
     const attr = flag.geometry.getAttribute('position')
+    const gust = 0.5 + swell(4, -6, time)
     for (let i = 0; i < attr.count; i++) {
       const u = Math.floor(i / 2) / 12
-      const wave = Math.sin(10 * u - 5 * time)
+      const wave = Math.sin(10 * u - 5 * time) * gust
       attr.setY(i, 7.15 - 0.34 * (i % 2) * (1 - u) + u * (0.065 * wave - 0.08))
       attr.setZ(i, 0.14 * wave * u)
     }
@@ -242,7 +246,7 @@ export function createFlock() {
   )
   wing.tri([0.087, 0.21, 0.78], [0.218, 0.184, 0.81], [0.317, 0.125, 0.974], 0x384d67)
   const left = wing.finish()
-  const flock = Array.from({ length: 18 }, (_, i) => {
+  const flock = Array.from({ length: 18 + 6 * columns.length }, (_, i) => {
     const bird = new Group(),
       a = left.clone(),
       b = left.clone()
@@ -254,11 +258,29 @@ export function createFlock() {
   })
   return {
     group,
-    update(t: number, f: Flight) {
+    update(t: number, f: Flight, eye: Vector3) {
       flock.forEach(({ bird, a, b }, i) => {
         const beat = 0.142 + 0.355 * Math.max(0, Math.sin(t * 1.1 + i))
         a.rotation.x = beat * Math.sin(t * 4.67 + i * 1.75)
         b.rotation.x = -a.rotation.x
+        if (i >= 18) {
+          const col = Math.floor((i - 18) / 6)
+          const x = centerX(col, eye.x),
+            z = centerZ(col, eye.z)
+          const distance = Math.hypot(eye.x - x, eye.z - z)
+          bird.visible = distance < 137 && eye.y < 139
+          if (!bird.visible) return
+          const k = i % 6
+          const angle = 0.55 * t + i * 2.4 + 0.28 * Math.sin(0.4 * t + i)
+          const radius = 7 + 1.61 * k + Math.sin(0.22 * t + i)
+          const y = 11 + 5 * k + 6.9 * Math.sin(0.27 * t + 1.4 * i)
+          bird.position.set(x + radius * Math.sin(angle), y, z + radius * Math.cos(angle))
+          bird.scale.setScalar((0.93 + 0.16 * (k % 3)) * (1 - MathUtils.smoothstep(distance, 85, 137)))
+          bird.rotation.set(-0.34, Math.PI + angle, -0.17 * Math.cos(0.27 * t + 1.4 * i), 'YXZ')
+          a.rotation.x = 0.12 + 0.041 * Math.sin(i + t * 2)
+          b.rotation.x = -a.rotation.x
+          return
+        }
         if (i >= 10) {
           const dt = 5.5 - f.wind
           const sign = f.passage || 1

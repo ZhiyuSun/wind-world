@@ -1,3 +1,4 @@
+import { columns, spanX, spanZ, east, south } from './breeze.ts'
 import {
   Camera,
   DataTexture,
@@ -51,6 +52,8 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
       uCoast: { value: coast.texture },
       uDepth: { value: coast.depthTexture },
       uTime: { value: 0 },
+      uAir: { value: columns.map((c) => new Vector4(c.x, c.z, c.radius, c.strength)) },
+      uBreeze: { value: new Vector4(east, south, spanX, spanZ) },
       uLight: { value: new Vector4() },
       uOrbit: { value: new Vector4() },
       uViewToWorld: { value: camera.matrixWorld },

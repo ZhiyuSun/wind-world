@@ -7,6 +7,8 @@ uniform sampler2D uDepth;
 uniform mat4 uViewToWorld;
 uniform mat4 uClipToView;
 uniform float uTime;
+uniform vec4 uAir[2];
+uniform vec4 uBreeze;
 varying vec2 vScreen;
 uniform vec4 uLight; // amber hour, nightfall, evening, village lamps
 uniform vec4 uOrbit; // sun azimuth and height, moon azimuth and height
@@ -216,6 +218,31 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
     glints=mix(glints,mix(gold,ice,uLight.y),uLight.x);
   }
   water+=glints*(1.-ship.a*.87);
+  // Narrow catspaws race downwind. The streaks curl into the feet of the
+  // two thermals and break into short, irregular crests near the centre.
+  if(distanceToWater<170.){
+    vec2 axis=uBreeze.xy;
+    float up=0.;
+    for(int i=0;i<2;i++){
+      vec2 delta=mod(p-uAir[i].xy+uBreeze.zw*.5,uBreeze.zw)-.5*uBreeze.zw;
+      float edge=length(delta)/uAir[i].z;
+      float core=sq(max(0.,1.-edge*edge));
+      up+=core*uAir[i].w;
+      axis+=vec2(-delta.y,delta.x)*core*.066;
+    }
+    vec2 along=vec2(dot(p,uBreeze.xy),dot(p,vec2(-uBreeze.y,uBreeze.x)));
+    float phase=along.x*.32-t*2.52;
+    float front=.62+.26*sin(phase+.61*sin(.25*p.y-.8*t))+.12*sin(.53*phase+1.2);
+    vec2 q=p-axis*(1.8+.12*sin(phase));
+    vec2 streak=vec2(dot(q,uBreeze.xy),dot(q,vec2(-uBreeze.y,uBreeze.x)));
+    vec4 curl=noiseAt(vec2(.17*(streak.x-7.9*t),1.6*streak.y+.39*sin(phase*.73)+.19*broad.g));
+    float foam=smoothstep(.63,.93,curl.r+.08*ripple.r)*smoothstep(.16,.69,curl.g);
+    float nearWater=1.-smoothstep(90.,170.,distanceToWater);
+    float line=nearWater*(.19*front*front+.91*up);
+    vec3 airTint=mix(vec3(.81,1.,.99),vec3(1.,.82,.59),uLight.x);
+    airTint=mix(airTint,vec3(.28,.8,1.),uLight.y);
+    water=mix(water,airTint,clamp(line*(foam+.055*front)*(1.-ship.a*.73),0.,.88));
+  }
   return water;
 }
 

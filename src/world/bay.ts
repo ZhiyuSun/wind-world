@@ -1,6 +1,7 @@
 import { lighting } from './daylight.ts'
 import { beacon, lightScene } from './lighting.ts'
-import { createWind } from './wind.ts'
+import { columns } from './breeze.ts'
+import { createWind, thermal } from './wind.ts'
 import {
   FogExp2,
   Group,
@@ -18,6 +19,9 @@ import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import {
   follow,
+  windFrame,
+  windView,
+  windPull,
   framing,
   pixelRatio,
   shotNames,
@@ -47,7 +51,8 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     glider = createGlider()
   const horizon = createHorizon()
   const wind = createWind()
-  scene.add(wind.mesh)
+  const streams = columns.map((_, i) => thermal(i))
+  scene.add(wind.mesh, ...streams.map((stream) => stream.mesh))
   const coast = new Group()
   coast.add(fleet.group, islands.town, islands.mill, horizon.group)
   scene.add(coast, flock.group, glider.group)
@@ -62,7 +67,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     focus = new Vector3()
   let index = 0
   const shot = () =>
-    index === 0 || index >= reefView ? vista(camera.aspect) : framing(index - 1, camera.aspect)
+    index === 0 || index >= windView ? vista(camera.aspect) : framing(index - 1, camera.aspect)
   let frame = shot()
   let yaw = 0,
     pitch = 0,
@@ -91,7 +96,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     const previous = index
     index = id === isletView ? id : MathUtils.euclideanModulo(id, shotNames.length)
     // Do not fly the camera through the whole bay between distant shots.
-    cut = previous >= reefView && index !== previous
+    cut = (previous >= windView || index >= windView) && index !== previous
     frame = shot()
     aimX = aimY = 0
     aimZoom = 1
@@ -104,13 +109,15 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     position.lerp(look.fromArray(frame.eye), ease)
     target.lerp(look.fromArray(frame.target), ease)
     camera.fov =
-      index === isletView
-        ? isletFrame(t, camera.aspect, position, target)
-        : index === whaleView
-          ? whaleFrame(t, camera.aspect, position, target)
-          : index === reefView
-            ? reefFrame(t, camera.aspect, position, target)
-            : MathUtils.lerp(camera.fov, frame.fov, ease)
+      index === windView
+        ? windFrame(t, camera.aspect, position, target)
+        : index === isletView
+          ? isletFrame(t, camera.aspect, position, target)
+          : index === whaleView
+            ? whaleFrame(t, camera.aspect, position, target)
+            : index === reefView
+              ? reefFrame(t, camera.aspect, position, target)
+              : MathUtils.lerp(camera.fov, frame.fov, ease)
     yaw = MathUtils.lerp(yaw, aimX, input)
     pitch = MathUtils.lerp(pitch, aimY, input)
     zoom = MathUtils.lerp(zoom, aimZoom, input)
@@ -134,13 +141,14 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     const dx = Math.sin(h),
       dz = -Math.cos(h)
     const narrow = MathUtils.clamp((1 - camera.aspect) * 1.85, 0, 1)
-    const distance = follow.distance + narrow * 3.1
+    const pull = windPull(f)
+    const distance = follow.distance + narrow * 3.1 + pull * 1.52
     chase.set(
       f.x - dx * distance,
-      f.y + follow.height + narrow * 0.72 - f.pitch * 2,
+      f.y + follow.height + narrow * 0.72 - f.pitch * 2 + pull * 0.51,
       f.z - dz * distance,
     )
-    focus.set(f.x + dx * 3, f.y + 0.51 + f.pitch * 1.34, f.z + dz * 3)
+    focus.set(f.x + dx * 3, f.y + 0.51 + f.pitch * 1.34 + pull * 0.47, f.z + dz * 3)
     kiteFrame(f, camera.aspect, h, chase, focus)
     chase.y = Math.max(chase.y, clearance(chase.x, chase.z, f.passage) + 1.4)
     breachFrame(f.breach, f.clock + f.swimOffset, camera.aspect, chase, focus)
@@ -155,7 +163,11 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     camera.lookAt(look)
     camera.rotateZ(f.bank * 0.085 * u)
     camera.zoom = 1
-    camera.fov = MathUtils.lerp(start.fov, follow.fov + Math.max(0, f.speed - 7) * 1.4 + narrow * 7, u)
+    camera.fov = MathUtils.lerp(
+      start.fov,
+      follow.fov + Math.min(16, Math.max(0, f.speed - 7) * 1.29) + narrow * 7 + 5.2 * pull,
+      u,
+    )
   }
 
   function draw(t: number, dt: number, f: Flight, snap = false) {
@@ -175,9 +187,10 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       f.mode === 'ready' ? undefined : f,
     )
     fleet.update(t)
-    flock.update(t, f)
+    flock.update(t, f, camera.position)
     islands.update(t, lit, light.lamps)
     glider.update(f, t)
+    for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false
     flock.group.visible = glider.group.visible = false
     coast.scale.y = -1
@@ -193,6 +206,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       coast.visible = false
     }
     wind.update(f)
+    for (const stream of streams) stream.update(t, camera.position, light.night)
     flock.group.visible = true
     glider.group.visible = f.mode !== 'ready' || index === 0
     renderer.setRenderTarget(null)
