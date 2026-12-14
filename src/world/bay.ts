@@ -1,3 +1,5 @@
+import { lighting } from './daylight.ts'
+import { beacon, lightScene } from './lighting.ts'
 import { createWind } from './wind.ts'
 import { FogExp2, Group, MathUtils, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { createHorizon } from './horizon.ts'
@@ -37,6 +39,10 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   const coast = new Group()
   coast.add(fleet.group, islands.town, islands.mill, horizon.group)
   scene.add(coast, flock.group, glider.group)
+  const illuminate = lightScene(scene, horizon.materials, glider.plane)
+  const tower = beacon()
+  coast.add(tower.shaft, tower.halo)
+  let hour = 8.6
   const position = new Vector3(),
     target = new Vector3(),
     look = new Vector3()
@@ -141,11 +147,14 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     if (f.mode === 'ready') viewpoint(t, dt, snap)
     else chaseCamera(f, dt)
     camera.updateProjectionMatrix()
-    sea.update(t, camera)
+    const light = lighting(hour)
+    illuminate(light)
+    tower.update(t, light.lamps)
+    sea.update(t, camera, light)
     horizon.update(t, camera.position, f.mode === 'ready' ? t : f.clock + f.swimOffset, f.breach)
     fleet.update(t)
     flock.update(t, f)
-    islands.update(t, lit)
+    islands.update(t, lit, light.lamps)
     glider.update(f, t)
     wind.mesh.visible = false
     flock.group.visible = glider.group.visible = false
@@ -175,6 +184,9 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     resize,
     draw,
     setView,
+    setHour(value: number) {
+      hour = value
+    },
     light(value: boolean) {
       lit = value
     },

@@ -8,8 +8,71 @@ uniform mat4 uViewToWorld;
 uniform mat4 uClipToView;
 uniform float uTime;
 varying vec2 vScreen;
+uniform vec4 uLight; // amber hour, nightfall, evening, village lamps
+uniform vec4 uOrbit; // sun azimuth and height, moon azimuth and height
 
-vec3 sky(vec3 ray) {
+vec3 bodyDir(vec2 angles){
+  return vec3(sin(angles.x)*cos(angles.y),sin(angles.y),-cos(angles.x)*cos(angles.y));
+}
+float stars(vec2 p){
+  vec2 cell=floor(p);
+  vec4 dice=textureLod(uNoise,(cell+.5)/256.,0.);
+  vec2 delta=fract(p)-.16-.68*dice.rg;
+  float pulse=.81+.19*sin(uTime*(.7+dice.r)+dice.b*42.);
+  float core=exp(-dot(delta,delta)*mix(570.,90.,dice.b));
+  return step(.915,dice.a)*core*(.35+1.05*dice.g)*pulse;
+}
+vec3 atmosphere(vec3 paint,vec3 ray,bool skyPass){
+  float h=max(0.,ray.y);
+  vec3 sun=bodyDir(uOrbit.xy);
+  float ds=length(ray-sun);
+  float light=exp(-2.24*ds);
+  float luminance=dot(paint,vec3(.28,.56,.16));
+  float cloud=smoothstep(.25,.93,paint.r+.09*paint.g);
+  float bright=smoothstep(.70,1.,luminance);
+  float warm=uLight.z;
+  vec3 horizon=mix(vec3(1.,.696,.535),vec3(1.,.465,.244),warm);
+  vec3 skyLow=mix(horizon,vec3(.67,.369,.572),smoothstep(.00,.25,h));
+  skyLow=mix(skyLow,vec3(.169,.165,.445),smoothstep(.14,.6,h));
+  vec3 amber=mix(skyLow,vec3(.405,.523,.79),.39*(1.-warm)*smoothstep(.08,.36,h));
+  amber+=vec3(.18,.33,.11)*light;
+  vec3 shadow=mix(vec3(.273,.203,.394),vec3(.88,.369,.262),light);
+  vec3 lit=mix(vec3(1.,.49,.34),vec3(1.,.863,.566),light);
+  vec3 billow=mix(shadow,lit,bright);
+  amber=mix(amber,billow,cloud*smoothstep(.001,.12,h)*.91);
+  amber+=vec3(.34,.17,.087)*(luminance-.54);
+  amber+=vec3(1.,.65,.228)*(.31*exp(-ds*8.6)+.51*exp(-ds*28.));
+  float disc=1.-smoothstep(.025,.0285,ds);
+  vec3 result=mix(paint,amber,uLight.x);
+  result=mix(result,vec3(1.,1.,.95),disc*smoothstep(.015,.36,uLight.x));
+
+  if(uLight.y>.001){
+    vec3 moon=bodyDir(uOrbit.zw);
+    float dm=length(ray-moon);
+    vec3 midnight=mix(vec3(.158,.32,.553),vec3(.038,.068,.213),smoothstep(-.125,.43,h));
+    midnight=mix(midnight,vec3(.012,.024,.092),smoothstep(.25,.92,h));
+    midnight+=vec3(.14,.22,.29)*exp(-dm*6.);
+    if(skyPass){
+      vec2 uv=ray.xz/(1.+h);
+      float glitter=stars(uv*83.)+stars(uv*136.+69.3)*.61;
+      float skyBand=uv.x+.58*uv.y-.086;
+      float mist=exp(-skyBand*skyBand*18.)*smoothstep(.13,.63,h);
+      vec3 dust=textureLod(uNoise,uv*.029,0.).rgb;
+      midnight+=vec3(.11,.13,.32)*mist*dust.r;
+      midnight+=vec3(.92,.98,1.)*glitter*smoothstep(.014,.19,h);
+    }
+    vec3 silver=mix(vec3(.036,.076,.179),vec3(.26,.385,.585),bright);
+    silver+=vec3(.27,.31,.39)*exp(-dm*4.2)*bright;
+    midnight=mix(midnight,silver,cloud*.8);
+    midnight+=vec3(.495,.644,.864)*(.24*exp(-dm*20.)+.34*exp(-dm*58.));
+    float maria=textureLod(uNoise,ray.xy*1.05,0.).r;
+    midnight=mix(midnight,vec3(.88,.943,1.)*(.885+.18*maria),1.-smoothstep(.023,.025,dm));
+    result=mix(result,midnight,uLight.y);
+  }
+  return result;
+}
+
+vec3 sky(vec3 ray,bool skyPass) {
   // Three overlapping angular projections, each discarded *before* its
   // horizontal edges. At +/- pi the rear coordinate runs smoothly through 0.
   vec2 compass = ray.xz / max(.00001, length(ray.xz));
@@ -31,7 +94,9 @@ vec3 sky(vec3 ray) {
   float high = smoothstep(45.,112.,cameraPosition.y);
   vec3 upper = mix(vec3(.99,.963,.865),vec3(.45,.778,1.),smoothstep(-.1,.07,ray.y));
   upper = mix(upper,blue,smoothstep(.025,.41,ray.y));
-  return mix(paint,upper,high*.92);
+  paint=mix(paint,upper,high*.92);
+  if(uLight.x<.0001)return paint;
+  return atmosphere(paint,ray,skyPass);
 }
 
 // A wind-driven deck in world space. Integrate only the segment between the
@@ -71,6 +136,9 @@ vec3 deck(vec3 ray, float depth, vec3 background) {
     ink += vec3(.16,.106,.014)*smoothstep(.17,.61,h)*(1.-rho*.74);
     ink += vec3(.058,.04,.004)*(field-.55)*4.;
     ink = mix(ink,vec3(.91,.94,1.),smoothstep(125.,460.,travel)*.63);
+    vec3 sunset=mix(vec3(.36,.177,.36),vec3(1.,.686,.403),l);
+    vec3 night=mix(vec3(.024,.049,.169),vec3(.204,.322,.538),l);
+    ink=mix(mix(ink,sunset,uLight.x),night,uLight.y);
     light += trans*alpha*ink;
     trans *= 1.-alpha;
     if(trans < .012) break;
@@ -104,11 +172,23 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
   vec3 n = normalize(vec3(slope.x,1.,slope.y));
   vec3 reflected = reflect(d,n);
   reflected.y = abs(reflected.y);
-  vec3 clouds = sky(reflected);
+  vec3 clouds = sky(reflected,false);
   float grazing = pow(1.-clamp(dot(n,-d),0.,1.),3.);
   float sheen = .072 + .38*grazing + .128*smoothstep(.63,.9,clouds.r);
   water = mix(water,clouds * vec3(.76,.932,1.),sheen);
 
+  if(uLight.x>.0001){
+    float sunPath=length(d.xz/max(length(d.xz),.0001)-bodyDir(vec2(uOrbit.x,0.)).xz);
+    float rose=exp(-2.7*sunPath);
+    vec3 dusk=mix(vec3(.155,.125,.31),vec3(.16,.285,.46),shallow);
+    dusk+=vec3(.43,.25,.26)*(wave-.36);
+    dusk+=vec3(.33,.087,.018)*rose;
+    vec3 nocturne=mix(vec3(.008,.047,.152),vec3(.013,.186,.278),shallow);
+    nocturne+=vec3(.087,.13,.17)*(wave-.4);
+    vec3 tone=mix(dusk,nocturne,uLight.y);
+    tone=mix(tone,clouds,clamp(.14+.5*grazing+wave*.16,0.,.91));
+    water=mix(water,tone,uLight.x);
+  }
   vec2 mirrorUV = vScreen + slope * vec2(.028,.047) + .0022 * (tiny.rg-.5);
   vec4 ship = texture2D(uMirror,mirrorUV);
   // The render target stores premultiplied linear colour.
@@ -118,16 +198,31 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
   float path = exp(-sq((az+.636+slope.x*.83)*6.4));
   float flake = wave+.155*(tiny.r-.5)+.14*(sparkle.g-.5);
   float shine = smoothstep(.733-path*.18,.81-path*.13,flake);
-  water += vec3(.97,.88,.65)*path*(.17+.44*shine);
-  water += vec3(.71,.93,1.) * shine * (.39+.58*path);
-  water += vec3(.53,.81,1.)*smoothstep(.844,.967,flake)*.54;
+  vec3 glints = vec3(.97,.88,.65)*path*(.17+.44*shine);
+  glints += vec3(.71,.93,1.) * shine * (.39+.58*path);
+  glints += vec3(.53,.81,1.)*smoothstep(.844,.967,flake)*.54;
+  if(uLight.x>.0001){
+    float jitter=slope.x*(.18+.73*abs(d.y));
+    float stripe=exp(-sq((az-uOrbit.x+jitter)*mix(25.,5.,smoothstep(0.,.37,-d.y))));
+    float nightStripe=exp(-sq((az-uOrbit.z+jitter)*8.5));
+    float scatter=smoothstep(.43,.755,flake);
+    float beam=(.135+.97*scatter)*(1.-smoothstep(.045,.58,-d.y));
+    vec3 gold=vec3(1.,.737,.312)*stripe*beam*(1.-smoothstep(.19,.48,uOrbit.y));
+    gold+=vec3(.97,.59,.38)*shine*.54;
+    vec3 ice=vec3(.57,.81,1.)*(nightStripe*beam*.84+.33*shine);
+    float bloom=smoothstep(.49,.83,broad.b*.65+ripple.a*.35);
+    float plankton=smoothstep(.57,.93,tiny.a*sparkle.r+.23*wave);
+    ice+=vec3(.017,.81,.95)*bloom*(.17+plankton*2.05)*(1.-smoothstep(30.,92.,distanceToWater));
+    glints=mix(glints,mix(gold,ice,uLight.y),uLight.x);
+  }
+  water+=glints*(1.-ship.a*.87);
   return water;
 }
 
 void main(){
   vec4 dir = uClipToView * vec4(vScreen*2.-1.,1.,1.);
   vec3 ray = normalize(mat3(uViewToWorld)*dir.xyz);
-  vec3 c = sky(ray);
+  vec3 c = sky(ray,true);
   float depth = 1e6;
   if (ray.y < -.0001) {
     float distanceToWater = cameraPosition.y / max(.001,-ray.y);
@@ -136,7 +231,7 @@ void main(){
     float blend = smoothstep(.001, .042, -ray.y);
     c = mix(c,sea(ray,distanceToWater,p),blend);
   }
-  c += vec3(1.,.761,.429)*.07*exp(-7.*length(vec2(atan(ray.x,-ray.z)+.636,ray.y-.336)));
+  c += vec3(1.,.761,.429)*.07*(1.-uLight.x)*exp(-7.*length(vec2(atan(ray.x,-ray.z)+.636,ray.y-.336)));
   if(cameraPosition.y > 36.) {
     vec4 coast = texture2D(uCoast,vScreen);
     if(coast.a > 0.) {
@@ -146,7 +241,8 @@ void main(){
     }
     float high = smoothstep(57.,111.,cameraPosition.y);
     float haze = (1.-smoothstep(.0,.33,abs(ray.y)))*smoothstep(210.,610.,depth);
-    c = mix(c,vec3(.803,.907,1.),high*haze);
+    vec3 horizon=mix(mix(vec3(.803,.907,1.),vec3(.98,.57,.408),uLight.x),vec3(.11,.23,.38),uLight.y);
+    c=mix(c,horizon,high*haze);
     c = mix(c,deck(ray,depth,c),smoothstep(36.,67.,cameraPosition.y));
   }
   gl_FragColor = vec4(clamp(c,0.,1.),1.);

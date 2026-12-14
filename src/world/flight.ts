@@ -1,3 +1,4 @@
+import type { Lighting } from './daylight.ts'
 import { alignGate, archPoint, approachPoint, depth, flyGate, gate, inbound, lateral } from './arch.ts'
 import { archReef, reefAt, spacing } from './waters.ts'
 // Metres, seconds, heading clockwise from -Z. Passes above the cloud deck
@@ -49,6 +50,10 @@ export function createFlight() {
     company: 0,
     breach: -1,
     sawLeap: false,
+    sunsetSeconds: 0,
+    sawSunset: false,
+    leftHarbour: false,
+    nightReturn: false,
   }
 }
 export type Flight = ReturnType<typeof createFlight>
@@ -276,4 +281,35 @@ export function advanceFlight(f: Flight, seconds: number, steer = 0, lift = 0) {
   if (f.mode === 'ready' || seconds <= 0) return
   const n = Math.ceil(seconds * 90)
   for (let i = 0; i < n; i++) step(f, seconds / n, clamp(steer, -1, 1), clamp(lift, -1, 1))
+}
+
+// Count time spent flying toward the low sun. A night return must approach
+// the tower from the water, not just change the clock over the village.
+export function observeLight(f: Flight, light: Lighting, dt: number) {
+  if (f.mode === 'ready' || dt <= 0 || f.speed < 2) return
+  if (!f.sawSunset) {
+    const facing = Math.abs(wrap(f.heading - light.sunAz)) < 0.25
+    if (
+      light.hour >= 17.15 &&
+      light.hour < 18.04 &&
+      facing &&
+      Math.abs(f.pitch) < 0.32 &&
+      (f.y < 53 || f.y > 108)
+    ) {
+      f.sunsetSeconds += dt
+      if (f.sunsetSeconds >= 2.5) f.sawSunset = true
+    } else f.sunsetSeconds = 0
+  }
+  const tower = route[2]
+  const distance = Math.hypot(f.x - tower.x, f.z - tower.z)
+  if (distance > 90) f.leftHarbour = true
+  if (
+    light.night > 0.7 &&
+    f.leftHarbour &&
+    distance < 62 &&
+    distance > 32 &&
+    f.y < 47 &&
+    Math.abs(bearing(f, tower)) < 0.38
+  )
+    f.nightReturn = true
 }

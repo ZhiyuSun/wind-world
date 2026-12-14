@@ -14,6 +14,12 @@ const wood = [0x18878d, 0x1e646f, 0x49766b, 0x3b81a5]
 function settlement(town: boolean) {
   const group = new Group()
   const { quad, tri, beam, box, finish } = parts()
+  const panes = [parts(), parts(), parts()]
+  function windowLight(x: number, y: number, z: number, w: number, h: number, d: number) {
+    const index = Math.abs(Math.floor(x * 17 + y * 9 + z * 3)) % 5
+    if (index === 4) return
+    panes[index % 3].box(x, y, z, w, h, d, [0xffca68, 0xffe8a3, 0xffa951][index % 3])
+  }
   let seed = town ? 153 : 529
   function rand() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -324,6 +330,7 @@ function settlement(town: boolean) {
             box(wx, wy - (door ? 0.24 : 0), f, 0.91, door ? 1.91 : 1.32, 0.16, chalk)
             box(wx, wy - (door ? 0.24 : 0), f, 0.72, door ? 1.74 : 1.13, 0.2, door ? shutter : iron)
             if (!door) {
+              windowLight(wx, wy, f + s * 0.102, 0.702, 1.1, 0.006)
               box(wx, wy, f, 0.045, 1.13, 0.23, chalk)
               box(wx, wy + 0.17, f, 0.73, 0.046, 0.23, chalk)
               for (const l of [-1, 1]) box(wx + l * 0.58, wy, f, 0.27, 1.2, 0.12, shutter)
@@ -353,6 +360,7 @@ function settlement(town: boolean) {
           const wy = y + 1.53 + j * 2.34
           box(x + s * w * 0.5, wy, z + d * u, 0.14, 1.39, 1.04, chalk)
           box(x + s * w * 0.5, wy, z + d * u, 0.18, 1.17, 0.8, 0x325569)
+          windowLight(x + s * (w * 0.5 + 0.092), wy, z + d * u, 0.006, 1.13, 0.78)
           box(x + s * w * 0.5, wy, z + d * u, 0.2, 1.16, 0.068, chalk)
         }
     }
@@ -575,13 +583,30 @@ function settlement(town: boolean) {
   }
   const light = lamp.finish()
   light.visible = false
+  light.userData.emissive = true
+  light.material.transparent = true
+  const windows = panes.map((p) => {
+    const m = p.finish()
+    m.userData.emissive = true
+    m.material.transparent = true
+    m.visible = false
+    group.add(m)
+    return m
+  })
   const village = finish()
   sunlight(village)
   group.add(village, light)
   return {
     group,
-    update(t: number, lit: boolean) {
-      if (town) light.visible = lit
+    update(t: number, lit: boolean, lamps = 0) {
+      if (town) {
+        light.visible = lit || lamps > 0
+        light.material.opacity = lit ? 1 : lamps
+      }
+      windows.forEach((m, i) => {
+        m.material.opacity = Math.max(0, Math.min(1, lamps * 2.1 - i * 0.52))
+        m.visible = m.material.opacity > 0
+      })
       rotors.forEach((r, i) => (r.rotation.z = t * (0.45 + i * 0.089) + i))
     },
   }
@@ -595,9 +620,9 @@ export function createIslands() {
   return {
     town: town.group,
     mill: mill.group,
-    update(t: number, lit: boolean) {
-      town.update(t, lit)
-      mill.update(t, lit)
+    update(t: number, lit: boolean, lamps = 0) {
+      town.update(t, lit, lamps)
+      mill.update(t, lit, lamps)
     },
   }
 }

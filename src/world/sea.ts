@@ -12,8 +12,10 @@ import {
   Scene,
   ShaderMaterial,
   Texture,
+  Vector4,
   WebGLRenderTarget,
 } from 'three'
+import type { Lighting } from './daylight.ts'
 import fragmentShader from './water.frag?raw'
 
 function noiseTexture() {
@@ -49,6 +51,8 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
       uCoast: { value: coast.texture },
       uDepth: { value: coast.depthTexture },
       uTime: { value: 0 },
+      uLight: { value: new Vector4() },
+      uOrbit: { value: new Vector4() },
       uViewToWorld: { value: camera.matrixWorld },
       uClipToView: { value: camera.projectionMatrixInverse },
     },
@@ -67,9 +71,11 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
     scene,
     mirror,
     coast,
-    update(time: number, view: Camera) {
+    update(time: number, view: Camera, light: Lighting) {
       view.updateMatrixWorld()
       material.uniforms.uTime.value = time
+      material.uniforms.uLight.value.set(light.gold, light.night, light.evening ? 1 : 0, light.lamps)
+      material.uniforms.uOrbit.value.set(light.sunAz, light.sunY, light.moonAz, light.moonY)
     },
     dispose() {
       plane.geometry.dispose()

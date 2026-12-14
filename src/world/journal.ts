@@ -62,6 +62,18 @@ export const pages = {
     '出了石门，海鸟和我被同一阵风托了起来。',
     'M8 16h14a4 4 0 1 0-4-4 M10 20h18a3 3 0 1 0-3-3 M7 24h13a4 4 0 1 1-4 4',
   ],
+  sunset: [
+    '追上落日',
+    '奇遇',
+    '海上铺了一条金色的小路。我沿着它多飞了一会儿。',
+    'M6 23h28 M11 23a9 9 0 0 1 18 0 M20 8v3 M9 12l2 2m18 0 2-2M12 27h16m-12 4h8',
+  ],
+  beacon: [
+    '灯火归航',
+    '奇遇',
+    '还没认出屋顶，先认出了那扇亮着的窗。',
+    'M14 32l3-16h6l3 16H14 M14 16h12 M16 16v-5h8v5 M14 11l6-4 6 4 M7 12l6 2-6 3m26-5-6 2 6 3 M17 24h7',
+  ],
   leap: [
     '鲸跃时分',
     '奇遇',
@@ -95,6 +107,10 @@ export function reached(f: Flight, id: Page) {
       return f.clouds
     case 'wind':
       return f.passed
+    case 'sunset':
+      return f.sawSunset
+    case 'beacon':
+      return f.nightReturn
     case 'leap':
       return f.sawLeap
   }

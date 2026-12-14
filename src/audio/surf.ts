@@ -1,3 +1,4 @@
+import { createEvening } from './evening.ts'
 // The engine is allocated only in response to a user gesture.
 function buildSurf() {
   const ctx = new AudioContext()
@@ -32,7 +33,7 @@ function buildSurf() {
     source.connect(filter).connect(layer).connect(master)
   }
   source.start()
-  return { ctx, master }
+  return { ctx, master, evening: createEvening(ctx, master) }
 }
 
 export function createSound() {
@@ -56,6 +57,9 @@ export function createSound() {
       return enabled
     },
     sync,
+    evening(hour: number) {
+      if (enabled && !document.hidden) surf?.evening(hour)
+    },
     chime(index: number) {
       if (!surf || !enabled || document.hidden) return
       const { ctx, master } = surf

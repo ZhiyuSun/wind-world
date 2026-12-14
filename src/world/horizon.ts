@@ -98,6 +98,7 @@ export function createHorizon() {
   const reefs = createReefs(group)
   return {
     group,
+    materials: reefs.materials,
     dispose: reefs.dispose,
     update(t: number, eye: Vector3, swimTime = t, breach = -1) {
       reefs.update(t, eye)

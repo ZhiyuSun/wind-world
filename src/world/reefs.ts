@@ -343,6 +343,7 @@ export function createReefs(parent: Group) {
   let column = Infinity,
     row = Infinity
   return {
+    materials: models.flatMap(({ rock, surf }) => [rock.material, surf.material]),
     update(t: number, eye: Vector3) {
       const u = Math.round(eye.x / spacing),
         v = Math.round(eye.z / spacing)

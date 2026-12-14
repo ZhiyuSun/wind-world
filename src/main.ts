@@ -1,8 +1,11 @@
+import { timePanel } from './ui/time.ts'
+import { lighting } from './world/daylight.ts'
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
 import { shotNames as shots, whaleView, reefView } from './world/views.ts'
 import {
   advanceFlight,
+  observeLight,
   bearing,
   createFlight,
   enterFlight,
@@ -32,6 +35,10 @@ const events = new AbortController()
 const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const journal = journalUI(canvas, on)
+const time = timePanel(on, () => {
+  bay?.setHour(time.clock.hour)
+  request()
+})
 const pausedNow = () => paused || postcard.open || journal.dialog.open
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
@@ -89,6 +96,7 @@ function setLetter() {
 
 function readLetter() {
   if (!delivered || postcard.open) return
+  time.close()
   pilot.clear()
   if (world.classList.contains('quiet')) hide()
   if (letter) {
@@ -183,6 +191,7 @@ function tick(dt: number) {
     balloons,
   } = flight
   advanceFlight(flight, dt, pilot.turn(), pilot.lift())
+  observeLight(flight, lighting(time.clock.hour), dt)
   if (
     mode !== flight.mode ||
     visited !== flight.visited ||
@@ -245,9 +254,12 @@ function render(now: number) {
   const advancing = !pausedNow()
   if (advancing) {
     elapsed += dt
+    time.tick(dt)
+    sound.evening(time.clock.hour)
     if (flying()) tick(dt)
   }
   const snap = pausedNow() && (motion.matches || now >= settle)
+  bay?.setHour(time.clock.hour)
   bay?.draw(elapsed, dt, flight, snap)
   if (flying() && advancing) journal.record(flight)
   if (!pausedNow() || !snap) request()
@@ -278,6 +290,7 @@ function updateShot(delta: number) {
   move()
 }
 function hide() {
+  time.close()
   world.classList.toggle('quiet')
   if (world.classList.contains('quiet')) notice('轻点画面或按 H 恢复界面')
   else notice('')
@@ -332,6 +345,7 @@ const actions: Record<string, () => void> = {
   book() {
     pilot.clear()
     notice('')
+    time.close()
     journal.open()
     last = 0
   },
@@ -435,6 +449,12 @@ function controls() {
         journal.dialog.open
       )
         return
+      if (time.handles(e)) return
+      if (e.code === 'KeyT' && !e.repeat) {
+        e.preventDefault()
+        time.next()
+        return
+      }
       if (flying() && pilot.key(e.code, true)) {
         // A quick tap can begin and end between animation frames.
         if (flight.mode !== 'manual' && !paused) {
@@ -585,6 +605,7 @@ async function start() {
     } catch {
       /* Storage is optional. */
     }
+    bay.setHour(time.clock.hour)
     bay.setView(shot)
     bay.draw(0, 0, flight, true)
     controls()

@@ -1,0 +1,192 @@
+#timeButton {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  width: 104px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+#timeButton[aria-expanded='true'] {
+  color: #153956;
+  background: #fff2d5;
+}
+#hours {
+  pointer-events: auto;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 14px);
+  width: min(350px, 100%);
+  border: 1px solid #fff6;
+  border-radius: 19px;
+  padding: 19px 21px 16px;
+  background: #10304bd9;
+  color: #fffae9;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 11px 32px #09264533;
+}
+header.hud {
+  z-index: 2;
+}
+.hoursTitle,
+#presets,
+#flow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hoursTitle {
+  font:
+    500 18px 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.14em;
+}
+#readout {
+  font: 500 16px system-ui;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.09em;
+}
+#dial {
+  width: 100%;
+  margin: 13px 0 8px;
+  appearance: none;
+  height: 32px;
+  background: transparent;
+  cursor: pointer;
+}
+#dial::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    #334783,
+    #af89a8 20%,
+    #ffc78f 26%,
+    #77c8f9 36%,
+    #509cda 57%,
+    #ffbf77 72%,
+    #df7161 76%,
+    #464985 85%,
+    #273265
+  );
+}
+#dial::-webkit-slider-thumb {
+  appearance: none;
+  cursor: grab;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #fffcef;
+  margin-top: -5px;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 6px #15354bac;
+}
+#dial::-moz-range-track {
+  height: 7px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    #334783,
+    #ffc78f 26%,
+    #77c8f9 36%,
+    #509cda 57%,
+    #ffbf77 72%,
+    #df7161 76%,
+    #273265
+  );
+}
+#presets {
+  gap: 5px;
+}
+#presets button {
+  flex: 1;
+  background: #ffffff17;
+  border-radius: 24px;
+  letter-spacing: 0.1em;
+  height: 36px;
+  font-size: 13px;
+}
+#presets button:hover {
+  background: #fff3;
+}
+#presets button[aria-pressed='true'] {
+  background: #fff2d5;
+  color: #153956;
+}
+#flow {
+  width: 100%;
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid #fff3;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+#flow i {
+  width: 34px;
+  height: 20px;
+  background: #ffffff40;
+  border-radius: 14px;
+  padding: 3px;
+}
+#flow i:after {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+#flow[aria-pressed='true'] i {
+  background: #f4be72;
+}
+#flow[aria-pressed='true'] i:after {
+  margin-left: auto;
+}
+@media (max-width: 760px), (max-height: 475px) {
+  #watch {
+    display: none;
+  }
+  #timeButton {
+    width: 44px;
+  }
+}
+@media (max-width: 680px), (max-height: 475px) {
+  #timeButton {
+    width: 38px;
+  }
+  .brand div {
+    display: none;
+  }
+}
+@media (max-width: 385px) {
+  header .controls {
+    gap: 4px;
+  }
+  header .controls > button,
+  #book,
+  #timeButton {
+    width: 34px;
+    height: 35px;
+  }
+}
+@media (max-width: 340px) {
+  .hasLetter .brand {
+    display: none;
+  }
+  .hasLetter header.hud {
+    justify-content: center;
+  }
+}
+@media (max-height: 395px) {
+  #hours {
+    top: calc(100% + 6px);
+    padding: 12px 17px;
+  }
+  #flow {
+    margin-top: 9px;
+    padding-top: 8px;
+  }
+}

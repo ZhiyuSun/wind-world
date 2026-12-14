@@ -33,6 +33,27 @@
           <div>风栖之境<small>WIND WORLD</small></div>
         </div>
         <div class="controls">
+          <button
+            id="timeButton"
+            title="海湾时间 · T 切换时段"
+            aria-label="海湾时间"
+            aria-controls="hours"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"
+              />
+            </svg>
+            <span id="watch"></span>
+          </button>
+          <section id="hours" aria-label="调整海湾时间" hidden>
+            <div class="hoursTitle">海湾时间<span id="readout"></span></div>
+            <input id="dial" type="range" min="0" max="1439" step="1" aria-label="时刻" />
+            <div id="presets"></div>
+            <button id="flow" aria-pressed="true">昼夜流转<i aria-hidden="true"></i></button>
+          </section>
           <button id="book" title="风行手记 · J" aria-label="风行手记" aria-haspopup="dialog">
             <svg viewBox="0 0 24 24">
               <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M6 9l3 1m6 0 3-1" /></svg
