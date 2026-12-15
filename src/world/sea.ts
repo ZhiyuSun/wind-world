@@ -1,3 +1,5 @@
+import { route } from './flight.ts'
+import { coastRadius } from './islands.ts'
 import { passage, hullX, hullZ, hullYaw, wakeStrength } from './homeward.ts'
 import { columns, spanX, spanZ, east, south } from './breeze.ts'
 import {
@@ -14,6 +16,7 @@ import {
   Scene,
   ShaderMaterial,
   Texture,
+  Vector3,
   Vector4,
   WebGLRenderTarget,
 } from 'three'
@@ -55,6 +58,8 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
       uTime: { value: 0 },
       uCutter: { value: new Vector4() },
       uWake: { value: 0 },
+      uTown: { value: new Vector3(route[2].x, route[2].z, coastRadius.town) },
+      uMill: { value: new Vector3(route[1].x, route[1].z, coastRadius.mill) },
       uAir: { value: columns.map((c) => new Vector4(c.x, c.z, c.radius, c.strength)) },
       uBreeze: { value: new Vector4(east, south, spanX, spanZ) },
       uLight: { value: new Vector4() },

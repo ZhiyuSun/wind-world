@@ -12,6 +12,7 @@
 | `src/audio/evening.ts` | 按 Web Audio 时钟调度黄昏旋律 |
 | `src/world/chimes.ts`、`windIslet.ts` | 岛屿位置、风筝运动、岩岸、小屋、风铃与近岸浪花 |
 | `src/world/flight.ts` | 飞行状态、领航、航点、地形安全高度、低空偶遇。独立于 DOM 和 Three.js |
+| `src/world/paper.ts` | 折起前的坐标保存为 UV，纸纹、格线、铅笔留白跟随几何变形。纸边按世界空间的光线方向着色。沿用昼夜色调，无额外贴图 |
 | `src/world/companion.ts`、`glider.ts`、`views.ts` | 白纸飞机的接近、慢飞回应和离队，折纸与尾迹，双机取景和入镜判定。由 `bay.ts` 在绘制后传回可见性，再触发手记和来信 |
 | `src/world/arch.ts`、`wind.ts` | 从石门的局部坐标计算进出方向、翼尖余量、风道与上升气流 |
 | `src/world/journal.ts`、`src/ui/journal.ts`、`journal.css` | 发现条件、逐页持久化、实时抓拍与手记交互 |
@@ -25,7 +26,7 @@
 | `src/world/geometry.ts`、`src/world/islands.ts` | 共用几何工具、小镇、灯塔与旋转风车 |
 | `src/world/views.ts` | 机位参数、窄屏取景、像素预算。由 Node 测试直接导入 |
 | `src/world/bay.ts` | 相机插值、倒影与云层合成、尺寸和 GPU 资源管理 |
-| `src/world/sea.ts`、`water.frag` | 绘景纹理、可重复噪声、反射纹理与水面着色 |
+| `src/world/sea.ts`、`water.frag` | 绘景纹理、可重复噪声、反射纹理与水面着色。云影和体积云共享两层低频噪声，海岸与岛屿共用中心、半径和相同轮廓公式 |
 | `src/world/sailing.ts` | 共享几何体的船、旗帜动画、海鸟与飞行轨迹 |
 | `src/world/prelude.ts`、`src/ui/summer.ts` | 独立序章时钟、可见性、播放控制与字幕。主循环优先绘制序章，暂停飞行、昼夜和手记更新。四个镜头由 `views.ts` 的 `summerFrame` 控制 |
 | `src/world/epilogue.ts` | 从作文的旅途记录选择约定与伴飞，按秒采样独立的纸飞机轨迹。由 `closingFrame` 负责三个机位，减少动态效果时每镜固定一个时刻 |

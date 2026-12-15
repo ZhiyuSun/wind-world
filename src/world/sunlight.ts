@@ -10,7 +10,11 @@ import {
 
 // Orthographic relief along the morning light, baked once from the static
 // triangles. Use local space so the reflection samples exactly the same shade.
-export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStreet = false) {
+export function sunlight(
+  mesh: Mesh<BufferGeometry, MeshBasicMaterial>,
+  litStreet = false,
+  radius = 0,
+) {
   const lamps = { value: 0 },
     time = { value: 0 }
   const size = litStreet ? 1536 : 768,
@@ -49,7 +53,7 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStree
   map.minFilter = map.magFilter = LinearFilter
   map.needsUpdate = true
   mesh.material.addEventListener('dispose', () => map.dispose())
-  if (litStreet) mesh.material.customProgramCacheKey = () => 'village-relief'
+  if (radius) mesh.material.customProgramCacheKey = () => `village-relief-${radius}-${litStreet}`
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.relief = { value: map }
     shader.uniforms.lamps = lamps
@@ -106,6 +110,22 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStree
         : ''
     }
     diffuseColor.rgb *= mix(vec3(1.08,1.04,1.),vec3(.46,.60,.80),shade);
+    ${
+      radius
+        ? `// Layered sandstone above the moving tide. Keep the wet strip on
+    // the rocks, away from the village, pier and other relief meshes.
+    if(town.y<3.24 && abs(length(town.xz)-${radius.toFixed(2)})<4.5){
+      vec2 rockUV=town.xz+vec2(.19,.47)*town.y;
+      float bed=plasterNoise(rockUV*1.27);
+      float layer=town.y+.22*bed+.038*town.x-.024*town.z;
+      float strata=sin(layer*13.1)+.6*sin(layer*29.7+.52*bed);
+      float wet=1.-smoothstep(.12,.69,town.y-.3*bed);
+      float weight=(1.-smoothstep(2.32,3.24,town.y))*(1.-smoothstep(42.,120.,1./gl_FragCoord.w));
+      vec3 stone=mix(vec3(1.04,.98,.91),vec3(.43,.64,.78),wet);
+      diffuseColor.rgb*=mix(vec3(1.),stone*(.97+.19*(bed-.5)+.082*strata),weight);
+    }`
+        : ''
+    }
     if(lamps>.001){
      vec3 a=town-vec3(18.,7.,16.);
      vec2 pier=vec2(min(abs(town.x-35.58),abs(town.x-43.65)),town.z-(town.x>40.?7.48:4.52));

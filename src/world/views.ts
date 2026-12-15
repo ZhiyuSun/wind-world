@@ -40,12 +40,42 @@ export function pixelRatio(width: number, height: number, device: number) {
 export const outlook = '海风邮局'
 export function vista(aspect: number) {
   const narrow = Math.max(0, Math.min(1, (1.4 - aspect) / 0.94))
+  const center = MathUtils.smoothstep(narrow, 0.48, 1)
   return {
     eye: [-27 + 1.2 * narrow, 21 + 2 * narrow, 38 + 6 * narrow] as const,
-    target: [-26 - 3.4 * narrow, 14.2, -16] as const,
+    target: [-26 - 3.4 * narrow + 4.65 * center, 14.2, -16] as const,
     fov: 49 + narrow * 9,
   }
 }
+// Keep the drift at the instant of takeoff. The chase camera takes over
+// only after the paper starts moving, including on a narrow screen.
+export function drift(eye: Vector3, t: number) {
+  eye.x += 0.52 * Math.sin(t * 0.17)
+  eye.y += 0.105 * Math.sin(t * 0.56)
+}
+
+export function takeoffFrame(
+  f: Flight,
+  aspect: number,
+  eye: Vector3,
+  target: Vector3,
+  fov: number,
+) {
+  const mix = MathUtils.smoothstep(f.clock, 0, 2.9)
+  if (mix === 1) return fov
+  const start = vista(aspect)
+  const origin = launchEye.fromArray(start.eye)
+  drift(origin, f.weatherOffset)
+  const ratio = (origin.z - f.z) / (origin.z - start.target[2])
+  const aim = launchAim.fromArray(start.target).lerp(origin, 1 - ratio)
+  aim.x += (f.x - launch.x) * MathUtils.clamp((1 - aspect) * 1.85, 0, 1)
+  eye.lerp(origin, 1 - mix)
+  target.lerp(aim, 1 - mix)
+  return MathUtils.lerp(start.fov, fov, mix)
+}
+const launchEye = new Vector3(),
+  launchAim = new Vector3()
+
 // Give both wings room without turning the camera away from the pilot's heading.
 export function companionFrame(f: Flight, aspect: number, h: number, eye: Vector3, target: Vector3) {
   const c = f.companion
@@ -474,7 +504,10 @@ export function closingFrame(t: number, aspect: number, eye: Vector3, target: Ve
   const side = f.companion.phase === 'beside' ? 1.95 : 0
   const hold = MathUtils.smootherstep(s, 3.5, 10)
   const back = 7.5 + 4.8 * side * narrow + 3 * narrow + 0.36 * s + 0.74 * Math.max(0, s - 4) ** 2
-  const yaw = 0.32 * Math.cos(0.42 * s) * (1 - hold) - 0.12 * hold
+  // A shorter arc keeps the sun clear of the portrait crop as the boat
+  // passes below, without recentering either aircraft in the last take.
+  const arc = (0.32 - 0.18 * narrow) * Math.cos(0.42 * s) - 0.11 * narrow
+  const yaw = MathUtils.lerp(arc, -0.12, hold)
   const rise = 3.7 - 2.35 * MathUtils.smoothstep(s, 0, 6)
   eye.set(f.x + side + back * Math.sin(yaw), f.y + rise, f.z + back * Math.cos(yaw))
   target.set(f.x + side, f.y + back * (0.11 - 0.055 * hold), f.z - 0.6)

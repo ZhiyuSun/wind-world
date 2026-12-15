@@ -10,6 +10,9 @@
   margin: 0;
   padding-inline: 18px;
 }
+#postcard #putLetter {
+  transition: none;
+}
 #postcard #putLetter:has(+ #toPost:not([hidden])),
 #essay.reverse #turnPage {
   color: #375764;

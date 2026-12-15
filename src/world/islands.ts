@@ -10,6 +10,7 @@ import { parts, type Point } from './geometry.ts'
 import { sunlight } from './sunlight.ts'
 import { route } from './flight.ts'
 
+export const coastRadius = { town: 28, mill: 23 }
 const tau = Math.PI * 2
 const chalk = 0xfff4d9,
   iron = 0x24425a,
@@ -101,7 +102,7 @@ function settlement(town: boolean) {
   }
 
   // A terraced grass hill bounded by a rough sandstone waterline.
-  const radius = town ? 28 : 23,
+  const radius = town ? coastRadius.town : coastRadius.mill,
     summit = town ? 11 : 8
   const height = (r: number) => 2.75 + (summit - 2.75) * Math.max(0, 1 - (r * r) / (radius * radius))
   const ground = (x: number, z: number) => height(Math.hypot(x, z))
@@ -145,12 +146,6 @@ function settlement(town: boolean) {
         for (let j = 0; j < 7; j++) tri(edge(j), edge(j + 1), tip, rock, 0.77 + 0.23 * Math.sin(j + 3))
       }
     if (i % 3 === 0) crown(x * 1.09, -0.55, z * 1.09, 0.7 + rand(), 0.95 + rand(), rock, 6)
-    const rim = (j: number, k: number): Point => {
-      const [x, , z] = point(j, 9)
-      const scale = 1.055 + k * 0.011 + 0.031 * Math.cos(j * 1.3)
-      return [x * scale, 0.04, z * scale]
-    }
-    if (i % 6 !== 0) quad(rim(i, 0), rim(i, 1), rim(i + 1, 1), rim(i + 1, 0), 0xd3ffec)
   }
 
   // Ground contact for vegetation. Sample the same hill as the grass mesh.
@@ -638,7 +633,7 @@ function settlement(town: boolean) {
   const field = meadow(radius, ground, occupied, path, town)
   group.add(field.mesh)
   const village = finish()
-  const lightStreet = sunlight(village, town)
+  const lightStreet = sunlight(village, town, radius)
   group.add(village, light)
   return {
     group,

@@ -48,6 +48,23 @@
 #bookLetter:hover {
   background: #f7dfb4;
 }
+#postcard #jumpReply {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 0 0 0 10px;
+  padding: 7px 11px;
+  color: #83402c;
+  background: #f5e6c9;
+  letter-spacing: 0.05em;
+  font: 500 13px/1.4 system-ui;
+  transition: none;
+}
+@media (max-width: 445px) {
+  #postcard #jumpReply {
+    display: flex;
+    margin: 8px 0 0;
+  }
+}
 #replyBox {
   padding: 10px 0 0;
   margin: 0 0 14px;

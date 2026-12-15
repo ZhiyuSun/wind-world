@@ -148,6 +148,15 @@ let lost = false,
 const letterKey = 'wind-world.bay.letter.v2'
 const reply = get<HTMLTextAreaElement>('reply')
 const replyBox = get<HTMLDetailsElement>('replyBox')
+const jumpReply = get('jumpReply')
+function checkReplyPosition() {
+  if (!postcard.open) return
+  jumpReply.hidden = true
+  if (replyBox.hidden) return
+  const fold = postcard.getBoundingClientRect().bottom
+  const top = replyBox.getBoundingClientRect().top + postcard.scrollTop
+  jumpReply.hidden = top + 48 <= fold
+}
 let letter: Letter | undefined
 let temporaryLetter = false
 function syncLetter() {
@@ -367,6 +376,7 @@ function readLetter(atReply = false) {
   updateReply()
   sound.paper()
   postcard.showModal()
+  checkReplyPosition()
   postcard.scrollTop = atReply ? postcard.scrollHeight : 0
   last = 0
 }
@@ -986,6 +996,15 @@ function controls() {
       },
       { signal: on },
     )
+  jumpReply.addEventListener(
+    'click',
+    () => {
+      replyBox.open = true
+      reply.focus({ preventScroll: true })
+      postcard.scrollTop = postcard.scrollHeight
+    },
+    { signal: on },
+  )
   reply.addEventListener('input', updateReply, { signal: on })
   get('mailForm').addEventListener(
     'submit',
@@ -1247,6 +1266,7 @@ function controls() {
   window.addEventListener(
     'resize',
     () => {
+      checkReplyPosition()
       bay?.resize()
       move()
     },

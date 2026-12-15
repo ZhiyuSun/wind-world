@@ -8,6 +8,7 @@ import {
   MeshBasicMaterial,
   Vector3,
 } from 'three'
+import { paperLight } from './paper.ts'
 import { bench } from './bench.ts'
 import { parts, type Point } from './geometry.ts'
 import { type Flight } from './flight.ts'
@@ -32,14 +33,20 @@ function foldedPaper() {
   // A teacher's pencil mark on the top face of the left wing. Follow the
   // same triangular facet so the oval stays on the paper during rolls.
   const pencil = (a: number, radius: number): Point => {
-    const u = 0.34 + 0.105 * Math.cos(a) * radius,
-      v = 0.36 + 0.071 * Math.sin(a) * radius
-    return [-0.55 * u - 1.02 * v, 0.09 - 0.034 * u + 0.1 * v + 0.007, -1.97 + 2.76 * u + 2.35 * v]
+    const along = 0.37 * Math.sin(a) * radius
+    const across = 0.132 * Math.cos(a) * (1 + 0.055 * Math.sin(3 * a)) * radius
+    const x = 0.56 + 0.31 * along + across
+    const z = 1.79 + along
+    const det = 1.02 * 2.76 - 0.55 * 2.35
+    const u = (1.02 * z - 2.35 * x) / det
+    const v = (2.76 * x - 0.55 * z) / det
+    return [-x, 0.097 - 0.034 * u + 0.1 * v, z - 1.97]
   }
+  const inner = (a: number) => pencil(a, 0.875 + 0.028 * Math.sin(a * 4))
   for (let i = 0; i < 32; i++) {
     const a = i * 0.204,
       b = a + 0.204
-    quad(pencil(a, 1), pencil(a, 0.81), pencil(b, 0.81), pencil(b, 1), 0xae271f)
+    quad(pencil(a, 1), inner(a), inner(b), pencil(b, 1), 0xae271f)
   }
   return finish()
 }
@@ -189,6 +196,7 @@ function leftFold(mesh: Mesh) {
 export function createGlider() {
   const plane = foldedPaper()
   const squares = timetable()
+  const illuminate = paperLight(plane, squares)
   plane.add(squares)
   const fold = leftFold(plane)
   const markings = leftFold(squares)
@@ -204,6 +212,7 @@ export function createGlider() {
     group,
     plane,
     squares,
+    illuminate,
     update(f: Flight, t: number, night = 0, replyAge = -1) {
       const idle = f.mode === 'ready'
       const angle = idle && replyAge > 0 && replyAge < 2.6
@@ -215,7 +224,8 @@ export function createGlider() {
         1,
         f.current + f.momentum * 0.14 + Math.sin((Math.PI * f.wind) / 5.5),
       )
-      const wave = idle ? 0.17 : 0.053 + pressure * 0.09
+      const rising = MathUtils.smoothstep(f.clock, 0, 1.3)
+      const wave = MathUtils.lerp(0.17, 0.053 + pressure * 0.09, rising)
       // The chase silhouette reads at open-sea distances. Ease down to a
       // paper-sized wingspan as the scenery comes within arm's reach.
       const range = Math.hypot(f.x - bench.x, f.y - 6, f.z - bench.z)

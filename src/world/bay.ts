@@ -29,6 +29,8 @@ import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import {
   follow,
+  drift,
+  takeoffFrame,
   summerFrame,
   closingFrame,
   photoArc,
@@ -60,7 +62,7 @@ import {
   reefView,
   reefFrame,
 } from './views.ts'
-import { clearance, launch, createFlight, type Flight } from './flight.ts'
+import { clearance, createFlight, type Flight } from './flight.ts'
 
 export function createBay(
   canvas: HTMLCanvasElement,
@@ -129,6 +131,7 @@ export function createBay(
     const dpr = pixelRatio(w, h, window.devicePixelRatio || 1)
     renderer.setPixelRatio(dpr)
     renderer.setSize(w, h, false)
+    cut ||= camera.aspect !== w / h
     camera.aspect = w / h
     frame = shot()
     sea.coast.setSize(Math.ceil(w * dpr), Math.ceil(h * dpr))
@@ -176,8 +179,7 @@ export function createBay(
     camera.zoom = zoom * Math.max(1, camera.aspect / 2.38)
     camera.position.copy(position)
     if (index !== catView && !doorstep && !byWindow) {
-      camera.position.x += 0.52 * Math.sin(t * 0.17)
-      camera.position.y += 0.105 * Math.sin(t * 0.56)
+      drift(camera.position, t)
     }
     camera.lookAt(target)
     camera.rotateY(yaw)
@@ -207,7 +209,6 @@ export function createBay(
     companionFrame(f, camera.aspect, h, chase, focus)
     chase.y = Math.max(chase.y, clearance(chase.x, chase.z, f.passage) + 1.4)
     breachFrame(f.breach, f.clock + f.swimOffset, camera.aspect, chase, focus)
-    const start = vista(camera.aspect)
     let fov = benchFrame(
       f,
       camera.aspect,
@@ -221,17 +222,12 @@ export function createBay(
       fov = nextFov
     }
     if (f.returnMix) fov = returnFrame(f, camera.aspect, chase, focus, fov)
-    camera.position.lerpVectors(look.fromArray(start.eye), chase, u)
-    // Keep looking close to the aircraft even during the first camera move.
-    const ratio = (start.eye[2] - f.z) / (start.eye[2] - start.target[2])
-    look.fromArray(start.eye).lerp(target.fromArray(start.target), ratio).lerp(focus, u)
-    // Track an early turn during the portrait handoff, while the camera
-    // is still close to the viewpoint on the pier.
-    look.x += (f.x - launch.x) * narrow * (1 - u)
+    camera.position.copy(chase)
+    look.copy(focus)
+    camera.fov = takeoffFrame(f, camera.aspect, camera.position, look, fov)
     camera.lookAt(look)
     camera.rotateZ(f.bank * 0.085 * u)
-    camera.zoom = 1
-    camera.fov = MathUtils.lerp(start.fov, fov, u)
+    camera.zoom = MathUtils.lerp(Math.max(1, camera.aspect / 2.38), 1, u)
   }
 
   function draw(
@@ -265,6 +261,7 @@ export function createBay(
     const light = lighting(hour)
     night = light.night
     illuminate(light)
+    glider.illuminate(light)
     tower.update(t, light.lamps, screenTime < 0 && !lit && !rig.active ? lanternGlint(f) : 0)
     sea.update(t, camera, light)
     horizon.update(

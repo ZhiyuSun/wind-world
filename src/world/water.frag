@@ -11,6 +11,7 @@ uniform vec4 uCutter; // centre of the waterline and direction of travel
 uniform float uWake;
 uniform vec4 uAir[2];
 uniform vec4 uBreeze;
+uniform vec3 uTown, uMill; // centre xz and sandstone radius
 varying vec2 vScreen;
 uniform vec4 uLight; // amber hour, nightfall, evening, village lamps
 uniform vec4 uOrbit; // sun azimuth and height, moon azimuth and height
@@ -105,37 +106,59 @@ vec3 sky(vec3 ray,bool skyPass) {
 
 // A wind-driven deck in world space. Integrate only the segment between the
 // cloud base and top, stopping at the first solid object or the sea surface.
+const mat2 cloudRot=mat2(.8,.6,-.6,.8);
+vec2 cloudUV(vec3 pos) {
+  return (pos.xz+vec2(.26,.17)*pos.y-uTime*vec2(.87,-.31))/(256.*36.);
+}
+float cloudMass(vec2 a, out vec2 b) {
+  vec4 broad=textureLod(uNoise,a,0.);
+  b=cloudRot*a*2.36+(broad.gb-.5)*.0016;
+  return broad.r*.46+textureLod(uNoise,b,0.).b*.24;
+}
 float cloudField(vec3 pos) {
-  vec2 p = pos.xz + vec2(.26,.17)*pos.y;
-  vec2 a = (p - uTime*vec2(.87,-.31)) / (256.*36.);
-  mat2 rot = mat2(.8,.6,-.6,.8);
-  vec4 broad = textureLod(uNoise,a,0.);
-  vec2 b = rot*a*2.36 + (broad.gb-.5)*.0016;
-  vec4 fold = textureLod(uNoise,b,0.);
-  vec4 curl = textureLod(uNoise,rot*b*2.67,0.);
+  vec2 b;
+  float mass=cloudMass(cloudUV(pos),b);
+  vec4 curl = textureLod(uNoise,cloudRot*b*2.67,0.);
   float detail = textureLod(uNoise,b*7.1+pos.y*.00061,0.).a;
-  float fine = textureLod(uNoise,rot*b*17.4-pos.y*.00083,0.).g;
-  return broad.r*.46 + fold.b*.24 + curl.r*.16 + detail*.095 + fine*.045;
+  float fine = textureLod(uNoise,cloudRot*b*17.4-pos.y*.00083,0.).g;
+  return mass + curl.r*.16 + detail*.095 + fine*.045;
 }
 vec3 deck(vec3 ray, float depth, vec3 background) {
-  float dy = abs(ray.y)<.0001 ? .0001 : ray.y;
+  float dy = ray.y<0. ? min(ray.y,-.0001) : max(.0001,ray.y);
   vec2 limits = (vec2(62.,103.)-cameraPosition.y)/dy;
   float a = max(0.,min(limits.x,limits.y));
   float b = min(min(520.,depth),max(limits.x,limits.y));
   if(b<=a) return background;
-  float stepSize = (b-a)/16.;
+  vec2 source=mix(mix(vec2(-.636,.336),uOrbit.xy,uLight.x),uOrbit.zw,uLight.y);
+  vec3 sun=bodyDir(source);
+  float facing=max(0.,dot(ray,sun));
+  // More samples near the viewer when looking along the cloud layer.
+  float stretch=smoothstep(60.,310.,b-a);
+  float nearT=a;
   float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
   float trans = 1.;
   vec3 light = vec3(0.);
   for(int i=0;i<16;i++){
-    float travel = a + (float(i)+.32+.36*jitter)*stepSize;
+    float u=float(i+1)/16.;
+    float farT=mix(a,b,mix(u,u*u,.82*stretch));
+    float stepSize=farT-nearT;
+    float travel=mix(nearT,farT,.25+.5*jitter);
+    nearT=farT;
     vec3 p = cameraPosition + ray*travel;
     float field = cloudField(p);
     float h = (p.y-77.)/26.;
     float shape = field - .348 - .439*h*h - max(-h,0.)*.35;
     float rho = smoothstep(0.,.157,shape)*(1.-smoothstep(310.,520.,travel));
     float alpha = 1.-exp(-rho*stepSize*.155);
-    float l = smoothstep(.048,.84,h + .54*(.59-field));
+    if(alpha<.0001) continue;
+    // Sample the mass between the lit face and the sun. Keep the fine
+    // curls in silhouette, without tracing a second volume per step.
+    vec2 unused;
+    float shadow=cloudMass(cloudUV(p+sun*13.),unused);
+    float openSky=1.-smoothstep(.25,.51,shadow);
+    float l=smoothstep(-.12,.89,h+.54*(.59-field)+.36*(openSky-.42));
+    l+=.26*openSky*(1.-l)*(.53+.47*facing);
+    l=clamp(l,0.,1.);
     vec3 ink = mix(vec3(.493,.682,.911),vec3(.986,.986,.99),l);
     ink += vec3(.16,.106,.014)*smoothstep(.17,.61,h)*(1.-rho*.74);
     ink += vec3(.058,.04,.004)*(field-.55)*4.;
@@ -147,6 +170,10 @@ vec3 deck(vec3 ray, float depth, vec3 background) {
     trans *= 1.-alpha;
     if(trans < .012) break;
   }
+  // Through thin cloud the rim nearest the light stays bright while the
+  // body keeps its cool shadow. Use the same orbit as the sea and paper.
+  vec3 silver=mix(mix(vec3(.86,.87,.75),vec3(1.,.61,.25),uLight.x),vec3(.21,.38,.72),uLight.y);
+  light+=silver*trans*(1.-trans)*(.18+.89*pow(facing,6.));
   return background*trans + light;
 }
 
@@ -173,6 +200,15 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
   water += (wave-.5)*vec3(.046,.185,.16);
   float caustic = smoothstep(.49,.83, tiny.a*ripple.b + .21 * sparkle.a);
   water += vec3(.30,.29,.131) * shallow * caustic;
+  // Project the slowest two octaves of the cloud deck onto the sea.
+  // Penumbra widens towards the horizon. Keep specular reflections separate.
+  vec2 sunAngle=mix(vec2(-.636,.336),uOrbit.xy,uLight.x);
+  vec3 sun=bodyDir(sunAngle);
+  vec3 projectedPoint=vec3(p.x,77.,p.y);
+  projectedPoint.xz+=sun.xz*(77./max(.26,sun.y));
+  vec2 unused;
+  float cover=smoothstep(.27,.47,cloudMass(cloudUV(projectedPoint),unused));
+  cover*=1.-smoothstep(150.,370.,distanceToWater);
   vec3 n = normalize(vec3(slope.x,1.,slope.y));
   vec3 reflected = reflect(d,n);
   reflected.y = abs(reflected.y);
@@ -193,6 +229,7 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
     tone=mix(tone,clouds,clamp(.14+.5*grazing+wave*.16,0.,.91));
     water=mix(water,tone,uLight.x);
   }
+  water*=1.-vec3(.26,.21,.105)*cover*(1.-uLight.y);
   vec2 mirrorUV = vScreen + slope * vec2(.028,.047) + .0022 * (tiny.rg-.5);
   vec4 ship = texture2D(uMirror,mirrorUV);
   // The render target stores premultiplied linear colour.
@@ -209,11 +246,18 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
     float jitter=slope.x*(.18+.73*abs(d.y));
     float stripe=exp(-sq((az-uOrbit.x+jitter)*mix(25.,5.,smoothstep(0.,.37,-d.y))));
     float nightStripe=exp(-sq((az-uOrbit.z+jitter)*8.5));
+    // Long, broken strokes down the light path. Fade the tiniest ones
+    // before they are sub-pixel, retaining a continuous distant glow.
+    float detail=1.-smoothstep(65.,212.,distanceToWater);
+    float fleck=.54*broad.b+.29*ripple.a+.17*tiny.r;
+    float crest=smoothstep(.58,.73,fleck)*detail;
     float scatter=smoothstep(.43,.755,flake);
     float beam=(.135+.97*scatter)*(1.-smoothstep(.045,.58,-d.y));
     vec3 gold=vec3(1.,.737,.312)*stripe*beam*(1.-smoothstep(.19,.48,uOrbit.y));
+    float rays=exp(-sq((az-uOrbit.x+jitter)*7.2))*(1.-smoothstep(.22,.69,-d.y));
+    gold+=vec3(1.,.83,.49)*rays*crest*(1.-smoothstep(.19,.48,uOrbit.y))*.83;
     gold+=vec3(.97,.59,.38)*shine*.54;
-    vec3 ice=vec3(.57,.81,1.)*(nightStripe*beam*.84+.33*shine);
+    vec3 ice=vec3(.57,.81,1.)*(nightStripe*(beam*.84+.44*crest)+.33*shine);
     float bloom=smoothstep(.49,.83,broad.b*.65+ripple.a*.35);
     float plankton=smoothstep(.57,.93,tiny.a*sparkle.r+.23*wave);
     ice+=vec3(.017,.81,.95)*bloom*(.17+plankton*2.05)*(1.-smoothstep(30.,92.,distanceToWater));
@@ -245,17 +289,29 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
     airTint=mix(airTint,vec3(.28,.8,1.),uLight.y);
     water=mix(water,airTint,clamp(line*(foam+.055*front)*(1.-ship.a*.73),0.,.88));
   }
-  vec2 coast=p-vec2(-51.,-18.);
+  // Both settlements use the same sandstone profile. A submerged shelf
+  // catches turquoise light beneath the reflections, then two broken lines
+  // travel landward. Give the rocks a dark contact edge under the foam.
+  vec3 island=distance(p,uTown.xy)<58. ? uTown : uMill;
+  vec2 coast=p-island.xy;
   float reach=length(coast);
-  if(reach<40.&&reach>23.){
+  if(abs(reach-island.z)<25. && reach>1.){
     float a=atan(coast.y,coast.x);
-    float rim=28.*(.99+.044*cos(3.*a)+.036*sin(7.*a)+.013*cos(17.*a))+2.42;
-    float shore=reach-rim+.46*(ripple.g-.5);
+    float rim=island.z*(.99+.044*cos(3.*a)+.036*sin(7.*a)+.013*cos(17.*a))+1.32;
+    float shore=reach-rim+.39*(ripple.g-.5);
+    float shelf=1.-smoothstep(2.,17.,shore+6.*(broad.r-.5)+1.4*sin(9.*a));
+    vec3 reef=mix(mix(vec3(.12,.87,.76),vec3(.27,.52,.58),uLight.x),vec3(.03,.26,.38),uLight.y);
+    water=mix(water,reef,shelf*(.27+.35*wave)*(1.-.68*ship.a));
+    water*=1.-.37*exp(-sq(shore*.72));
     float pulse=.5+.5*sin(t*1.24+a*11.+broad.r);
-    float bands=abs(shore-.83*pulse-.49*broad.b);
+    float bands=abs(shore-1.1-.83*pulse-.49*broad.b);
     float lace=(1.-smoothstep(.05,.58,bands))*smoothstep(.18,.7,ripple.b+.23*tiny.r);
-    float surf=lace*.81+smoothstep(.47,.88,tiny.g*broad.b+.22*ripple.a)*(1.-smoothstep(.16,2.8,abs(shore)));
-    vec3 foam=mix(mix(vec3(.94,1.,.95),vec3(1.,.76,.52),uLight.x),vec3(.36,.59,.79),uLight.y);
+    float surf=lace*.9+smoothstep(.47,.88,tiny.g*broad.b+.22*ripple.a)*(1.-smoothstep(.35,3.9,abs(shore)));
+    surf+=.61*exp(-sq((shore-.49-.61*pulse)*2.3))*smoothstep(.19,.66,wave);
+    float breaker=fract((shore+1.13*t+.66*broad.a+.47*sin(a*7.))/4.7);
+    float lip=1.-smoothstep(.015,.115,abs(breaker-.5));
+    surf+=lip*smoothstep(.39,.73,wave)*smoothstep(1.3,2.7,shore)*(1.-smoothstep(3.,8.2,shore));
+    vec3 foam=mix(mix(vec3(.94,1.,.95),vec3(1.,.82,.65),uLight.x),vec3(.36,.59,.79),uLight.y);
     water=mix(water,foam,clamp(surf,0.,.92));
   }
   // Contact shadow and broken crests trailing the moving hull.
