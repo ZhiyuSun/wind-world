@@ -25,6 +25,7 @@ import {
   follow,
   photoArc,
   catFrame,
+  bakeryFrame,
   pierFrame,
   returnFrame,
   benchFrame,
@@ -85,6 +86,8 @@ export function createBay(
     look = new Vector3()
   const chase = new Vector3(),
     focus = new Vector3()
+  let baking = false
+  let doorstep = false
   let index = 0
   const shot = () =>
     index === 0 || index >= windView ? vista(camera.aspect) : framing(index - 1, camera.aspect)
@@ -112,7 +115,8 @@ export function createBay(
   }
 
   let cut = false
-  function setView(id: number) {
+  function setView(id: number, closeUp = false) {
+    doorstep = closeUp && id === townView
     const previous = index
     index = id === isletView ? id : MathUtils.euclideanModulo(id, shotNames.length)
     // Do not fly the camera through the whole bay between distant shots.
@@ -128,8 +132,9 @@ export function createBay(
     const input = snap ? 1 : 1 - Math.exp(-dt * 10)
     position.lerp(look.fromArray(frame.eye), ease)
     target.lerp(look.fromArray(frame.target), ease)
-    camera.fov =
-      index === catView
+    camera.fov = doorstep
+      ? bakeryFrame(t, camera.aspect, position, target)
+      : index === catView
         ? catFrame(t, camera.aspect, position, target)
         : index === townView || index === quayView
           ? townFrame(index === quayView, t, camera.aspect, position, target)
@@ -147,7 +152,7 @@ export function createBay(
     zoom = MathUtils.lerp(zoom, aimZoom, input)
     camera.zoom = zoom * Math.max(1, camera.aspect / 2.38)
     camera.position.copy(position)
-    if (index !== catView) {
+    if (index !== catView && !doorstep) {
       camera.position.x += 0.52 * Math.sin(t * 0.17)
       camera.position.y += 0.105 * Math.sin(t * 0.56)
     }
@@ -224,7 +229,7 @@ export function createBay(
     )
     fleet.update(t)
     flock.update(t, f, camera.position)
-    islands.update(t, lit, light.lamps, light.hour, f.bellAge)
+    baking = islands.update(t, lit, light.lamps, light.hour, f.bellAge, letterPlace === 'boat')
     sceneMail.update(letterPlace, t, f.mailAge)
     glider.update(f, t)
     for (const stream of streams) stream.mesh.visible = false
@@ -255,6 +260,16 @@ export function createBay(
 
   return {
     rig,
+    kitchenVolume() {
+      if (!baking) return 0
+      const origin = islands.town.position
+      const d = Math.hypot(
+        camera.position.x - origin.x - 18,
+        camera.position.z - origin.z - 15.25,
+        camera.position.y - 7,
+      )
+      return 1 - MathUtils.smoothstep(d, 8, 24)
+    },
     releaseMail: sceneMail.release,
     hitMail: (x: number, y: number) =>
       sceneMail.hit(camera, x, y, canvas.clientWidth, canvas.clientHeight),

@@ -728,7 +728,7 @@ summary {
   align-items: flex-end;
   gap: 10px;
 }
-#homeward {
+:is(#homeward, #morning) {
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -742,17 +742,32 @@ summary {
   font-weight: 550;
   letter-spacing: .07em;
 }
-#homeward:hover { background: #203b5de8; }
-#homeward small { color: #ffdb92; font-variant-numeric: tabular-nums; }
+:is(#homeward, #morning):hover { background: #203b5de8; }
+:is(#homeward, #morning) small { color: #ffdb92; font-variant-numeric: tabular-nums; }
 @media (max-width: 840px), (max-height: 475px) {
-  #homeward { height: 45px; font-size:14px; padding: 0 12px; gap: 6px; }
-  .departures:has(#homeward:not([hidden])) #launch { height: 45px; padding: 0 13px; font-size:14px; gap: 6px; }
-  .departures:has(#homeward:not([hidden])) #launch svg:last-child { display:none; }
+  :is(#homeward, #morning) { height: 45px; font-size:14px; padding: 0 12px; gap: 6px; }
+  .departures:has(:is(#homeward, #morning):not([hidden])) #launch { height: 45px; padding: 0 13px; font-size:14px; gap: 6px; }
+  .departures:has(:is(#homeward, #morning):not([hidden])) #launch svg:last-child { display:none; }
 }
 @media (min-width:521px) and (max-width:730px) {
-  .departures:has(#homeward:not([hidden])) { flex-direction:column; align-items:flex-start; gap:6px; }
+  .departures:has(:is(#homeward, #morning):not([hidden])) { flex-direction:column; align-items:flex-start; gap:6px; }
 }
 @media (max-width:366px) {
-  #homeward svg { display:none; }
-  #homeward { padding:0 9px; }
+  :is(#homeward, #morning) svg { display:none; }
+  :is(#homeward, #morning) { padding:0 9px; }
+}
+
+#morningLabel { font-weight: inherit; }
+@media(max-width: 420px) {
+  #morning {gap:5px;padding:0 11px}
+  #morning svg {display:none}
+}
+@media(max-width: 365px) {
+  #morning {letter-spacing:0;font-size:13px}
+  .departures:has(#morning:not([hidden])) #launch {padding:0 10px;letter-spacing:0}
+}
+#doorClock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  color: #ffdf9f;
 }

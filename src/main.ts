@@ -1,3 +1,5 @@
+import { beforeOpening } from './world/bakery.ts'
+import { clockLabel } from './world/daylight.ts'
 import { travelTime, unsent } from './world/unsent.ts'
 import { unsentUI } from './ui/unsent.ts'
 import { pierBell } from './world/pier.ts'
@@ -10,6 +12,7 @@ import { createBay } from './world/bay.ts'
 import {
   destinations,
   catView,
+  townView,
   quayView,
   windView,
   isletView,
@@ -68,8 +71,9 @@ const time = timePanel(on, () => {
 const reading = () => postcard.open || journal.dialog.open || story.dialog.open
 const pausedNow = () => paused || reading()
 let bay: ReturnType<typeof createBay> | undefined
+let doorstep = locationView === 'bakery'
 let paused = motion.matches,
-  shot = destinations.find((view) => view.key === locationView)?.id ?? 0,
+  shot = doorstep ? townView : (destinations.find((view) => view.key === locationView)?.id ?? 0),
   elapsed = 0,
   last = 0,
   raf = 0,
@@ -136,7 +140,16 @@ function refreshPause() {
   button('pause', paused, paused ? '继续播放' : '暂停取景', '空格')
 }
 
+function morningLabel() {
+  const together = mail.place === 'boat'
+  get('morning').hidden = flying() || (shot !== townView && !(shot === catView && together))
+  get('morningLabel').textContent = shot === catView ? '第二天清晨' : '等开门'
+  get('doorClock').hidden = !doorstep
+  if (doorstep) get('chapterTag').textContent = together ? 'THE NEXT MORNING' : 'THE BAKERY'
+  get('morningClock').textContent = clockLabel(beforeOpening(together))
+}
 function refreshStory() {
+  morningLabel()
   bay?.setLetterPlace(mail.place)
   story.update(mail.place, !flying() && shot === catView, foundNote, !flying() && shot === 0)
   if (flight.mailAge >= 0 && mail.place === 'wing') story.trigger.hidden = true
@@ -144,6 +157,7 @@ function refreshStory() {
 function visit(id: number) {
   story.dialog.close()
   shot = id
+  doorstep = false
   if (flying()) back()
   else updateShot(0)
 }
@@ -476,6 +490,7 @@ function render(now: number) {
   bay?.setHour(time.clock.hour)
   const dialog = reading()
   bay?.draw(elapsed, dialog ? 0 : dt, flight, snap)
+  if (bay && advancing) sound.bakery(dt, bay.kitchenVolume())
   if (flying() && advancing && bay) {
     if (!flight.sawPier && bay.seesPier(flight)) flight.sawPier = true
     if (dt > 0 && !reading()) observeStory(dt)
@@ -492,6 +507,7 @@ function move() {
 }
 function updateShot(delta: number) {
   if (bay?.rig.active) actions.pause()
+  if (delta || shot !== townView) doorstep = false
   const count =
     journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
   shot = (shot + delta + count) % count
@@ -500,7 +516,11 @@ function updateShot(delta: number) {
   get('launchText').textContent =
     shot === catView ? '掠过长椅' : shot >= windView ? '从这里起飞' : '乘风起飞'
   get('launch').title = get('launchText').textContent + ' · Enter'
-  get('chapterName').textContent = shot >= windView ? shots[shot] : '初晴海湾'
+  get('chapterName').textContent = doorstep
+    ? '面包店门口'
+    : shot >= windView
+      ? shots[shot]
+      : '初晴海湾'
   get('chapterTag').textContent =
     destinations.find((view) => view.id === shot)?.label ?? 'BAY OF FIRST LIGHT'
   get('steps').replaceChildren(
@@ -511,7 +531,7 @@ function updateShot(delta: number) {
     }),
   )
   refreshStory()
-  bay?.setView(shot)
+  bay?.setView(shot, doorstep)
   move()
 }
 function hide() {
@@ -578,6 +598,16 @@ function photo() {
 const actions: Record<string, () => void> = {
   launch: () => launch(),
   homeward: () => launch(true),
+  morning() {
+    if (flying()) return
+    time.close()
+    time.set(beforeOpening(mail.place === 'boat'), true)
+    if (paused) actions.pause()
+    shot = townView
+    doorstep = true
+    updateShot(0)
+    last = 0
+  },
   back,
   hide,
   full,
@@ -736,6 +766,7 @@ function controls() {
     KeyG: 'guide',
     KeyB: 'bench',
     KeyV: 'homeward',
+    KeyN: 'morning',
     Digit1: 'sky',
     Digit2: 'ocean',
     Digit3: 'bayRoute',
@@ -953,7 +984,7 @@ async function start() {
       /* Storage is optional. */
     }
     bay.setHour(time.clock.hour)
-    bay.setView(shot)
+    bay.setView(shot, doorstep)
     bay.draw(0, 0, flight, true)
     controls()
     get<HTMLButtonElement>('launch').disabled = false

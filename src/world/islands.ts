@@ -1,3 +1,4 @@
+import { shopHours } from './bakery.ts'
 import { pierDetails } from './pier.ts'
 import { garden, sleepingCat, curtains, roofTiles, trimWindows } from './lane.ts'
 import { harbour } from './harbour.ts'
@@ -523,7 +524,6 @@ function settlement(town: boolean) {
       box(32.5 + i * 0.87, 2.35, 5.23, 0.84, 0.09, 0.86, 0xedbb72)
     }
     garden(batch, ground)
-    bakery(batch, panes[0], ground)
     quayDetails(batch, panes[0], ground)
     for (const x of [-10, 3.5]) beam([x, 4, 18], [x, 10.42, 18], 0.075, iron)
     const rope = (i: number): Point => [-10 + i * 0.75, 10.42 - 1.2 * Math.sin((i * Math.PI) / 18), 18]
@@ -576,6 +576,8 @@ function settlement(town: boolean) {
     house(9, 5.8, 6, 5, 1)
     house(-8, 9, 5, 5, 1)
   }
+  const shop = town ? bakery(batch, panes[0], ground) : undefined
+  if (shop) group.add(shop.group)
   const kitten = town ? sleepingCat() : undefined
   const lace = town ? curtains(ground(11.3, 8.3)) : undefined
   if (kitten && lace) group.add(kitten.cat, lace.mesh)
@@ -640,12 +642,18 @@ function settlement(town: boolean) {
   group.add(village, light)
   return {
     group,
-    update(t: number, lit: boolean, lamps: number, hour: number, bellAge = -1) {
+    update(t: number, lit: boolean, lamps: number, hour: number, bellAge = -1, together = false) {
       pier?.update(t, bellAge)
       lightStreet(lamps, t)
       kitten?.update(t)
       lace?.update(t, swell(group.position.x + 11, group.position.z + 11, t))
-      port?.update(t, hour, lamps)
+      let kitchen = false
+      if (shop && port) {
+        const state = shopHours(hour, together)
+        kitchen = state.kitchen
+        shop.update(state, together)
+        port.update(t, hour, lamps, state.oven)
+      }
       if (laundry) laundry.update(t, hour, swell(group.position.x + 11, group.position.z + 12, t))
       field.update(t)
       if (town) {
@@ -660,6 +668,7 @@ function settlement(town: boolean) {
         const breeze = swell(group.position.x + r.position.x, group.position.z + r.position.z, t)
         r.rotation.z = t * (0.51 + i * 0.089) + i + 0.091 * breeze
       })
+      return kitchen
     },
   }
 }
@@ -672,9 +681,9 @@ export function createIslands() {
   return {
     town: town.group,
     mill: mill.group,
-    update(t: number, lit: boolean, lamps = 0, hour = 12, bellAge = -1) {
-      town.update(t, lit, lamps, hour, bellAge)
+    update(t: number, lit: boolean, lamps = 0, hour = 12, bellAge = -1, together = false) {
       mill.update(t, lit, lamps, hour)
+      return town.update(t, lit, lamps, hour, bellAge, together)
     },
   }
 }

@@ -9,6 +9,7 @@ export const stops = [
 ] as const
 export const wrapHour = (h: number) => ((h % 24) + 24) % 24
 export function createClock(key: string | null) {
+  if (key === 'morning') return { hour: 7, running: false }
   const start = stops.find((s) => s.key === key)
   return { hour: start?.hour ?? 8.6, running: !start }
 }

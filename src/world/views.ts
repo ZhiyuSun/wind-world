@@ -196,6 +196,15 @@ export function townFrame(quay: boolean, t: number, aspect: number, eye: Vector3
   return 59 + narrow * 10
 }
 
+// Look up the stairs at the counter. Keep the chalkboard above the HUD.
+export function bakeryFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const narrow = MathUtils.clamp((1.4 - aspect) / 0.94, 0, 1)
+  const { x, z } = route[2]
+  eye.set(x + 18.84 + 0.09 * Math.sin(t * 0.19), 7.51 + 0.33 * narrow, z + 22.25 + 1.43 * narrow)
+  target.set(x + 18.27 + 0.34 * narrow, 7.37 - 0.41 * narrow, z + 15.8)
+  return 50 + 5 * narrow
+}
+
 export function catFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
   const narrow = MathUtils.clamp((1.28 - aspect) / 0.82, 0, 1)
   const { x, z } = route[2]

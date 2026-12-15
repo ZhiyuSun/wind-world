@@ -1,3 +1,4 @@
+import { shopFront, type shopHours } from './bakery.ts'
 import { parts, type Point } from './geometry.ts'
 import { MathUtils } from 'three'
 
@@ -191,10 +192,15 @@ export function finishHouse(
 }
 
 export function bakery(p: Batch, lights: Batch, ground: Height) {
-  const { beam, box, quad, tri } = p
+  const { beam, box } = p
   const y = ground(18, 13.2),
     z = 15.25,
     cx = 18
+  const front = shopFront(y, z)
+  const batches = [parts(), parts(), parts()]
+  const canvas = parts(),
+    entry = parts()
+  const { quad, tri } = canvas
   // Apron of the shop, with a separate side landing for the delivery bike.
   for (let i = 0; i < 5; i++) {
     box(cx, y + 0.12 - i * 0.45, z + 1.04, 5.94, 0.46, 2.17, 0xca9e77)
@@ -210,7 +216,8 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
     for (const i of [0, 5, 11])
       box(cx + s * 1.13, y + 0.67 - i * 0.187, z + 2.265 + i * 0.24, 0.1, 0.8, 0.1, dark)
     beam([cx + s * 1.13, y + 1.09, z + 2.265], [cx + s * 1.13, y - 0.967, z + 4.905], 0.057, oak)
-    flowers(p, cx + s * 2.18, y + 0.35, z + 1.92, 0.63, 10)
+    if (s < 0) flowers(p, cx - 2.18, y + 0.35, z + 1.92, 0.63, 10)
+    else flowers(p, cx + 2.48, y + 0.35, z + 1.77, 0.46, 8)
   }
   // Joinery, transom, display racks and brass handle.
   box(cx, y + 1.36, z + 0.041, 4.92, 2.05, 0.12, dark)
@@ -224,9 +231,19 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
       box(x, base, z + 0.27, 1.53, 0.064, 0.27, 0xd58e49)
       for (let j = -1; j <= 1; j++) {
         const u = x + j * 0.451
-        oval(p, u, base + 0.14, z + 0.276, 0.216, 0.115, 0.116, (row + j) % 2 ? 0xe2933a : 0xf6b957)
+        const tray = batches[1 + j * s]
+        oval(
+          tray,
+          u,
+          base + 0.14,
+          z + 0.276,
+          0.216,
+          0.115,
+          0.116,
+          (row + j) % 2 ? 0xe2933a : 0xf6b957,
+        )
         for (let k = -1; k <= 1; k++)
-          beam(
+          tray.beam(
             [u + 0.087 * k - 0.028, base + 0.16, z + 0.391],
             [u + 0.087 * k + 0.028, base + 0.225, z + 0.354],
             0.013,
@@ -242,14 +259,20 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
     box(cx + s * 0.607, y + 1.36, z + 0.2, 0.12, 2.11, 0.19, cream)
     box(cx + s * 2.77, y + 1.37, z + 1.28, 0.09, 2.02, 0.09, blue)
   }
-  box(cx, y + 1.36, z + 0.137, 1.04, 2.02, 0.13, blue)
-  box(cx, y + 1.64, z + 0.22, 0.81, 1.15, 0.058, 0x385264)
+  box(cx, y + 1.36, z + 0.116, 1.065, 2.02, 0.026, 0x402e2a)
+  for (let i = 0; i < 10; i++)
+    box(cx - 0.46 + i * 0.101, y + 0.94, z + 0.144, 0.09, 1.14, 0.015, i % 2 ? 0x6b4331 : 0x593927)
+  box(cx, y + 1.53, z + 0.147, 1.04, 0.06, 0.022, 0xab6942)
+  for (let i = 0; i < 3; i++)
+    oval(p, cx - 0.34 + i * 0.332, y + 1.677, z + 0.14, 0.14, 0.107, 0.032, 0xc8823d)
+  entry.box(cx, y + 1.36, z + 0.137, 1.04, 2.02, 0.13, blue)
+  entry.box(cx, y + 1.64, z + 0.22, 0.81, 1.15, 0.058, 0x385264)
   for (const i of [-1, 0, 1]) {
-    box(cx + i * 0.403, y + 1.64, z + 0.26, 0.039, 1.15, 0.046, cream)
-    box(cx, y + 1.64 + i * 0.553, z + 0.26, 0.844, 0.04, 0.046, cream)
+    entry.box(cx + i * 0.403, y + 1.64, z + 0.26, 0.039, 1.15, 0.046, cream)
+    entry.box(cx, y + 1.64 + i * 0.553, z + 0.26, 0.844, 0.04, 0.046, cream)
   }
-  box(cx, y + 0.72, z + 0.213, 0.805, 0.49, 0.045, 0x317b78)
-  box(cx + 0.42, y + 1.142, z + 0.3, 0.056, 0.3, 0.063, 0xffc765)
+  entry.box(cx, y + 0.72, z + 0.213, 0.805, 0.49, 0.045, 0x317b78)
+  entry.box(cx + 0.42, y + 1.142, z + 0.3, 0.056, 0.3, 0.063, 0xffc765)
   // Curved canvas with a scalloped edge.
   const awning = (i: number, t: number): Point => [
     cx + (i - 6.5) * 0.423,
@@ -292,23 +315,6 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
   for (const s of [-1, 1])
     for (let i = 0; i < 4; i++)
       box(cx + s * (0.699 + 0.028 * i), y + 3.46 + 0.065 * i, z + 0.32, 0.077, 0.065, 0.021, cream)
-  // A little menu with chalk marks and a loaf.
-  const bx = 19.49
-  box(bx, y + 0.94, z + 1.67, 0.64, 1.12, 0.092, oak)
-  box(bx, y + 0.955, z + 1.73, 0.562, 0.96, 0.046, 0x193e3f)
-  oval(p, bx, y + 1.257, z + 1.767, 0.162, 0.079, 0.034, 0xffda87)
-  for (let i = 0; i < 4; i++) {
-    box(
-      bx - 0.065,
-      y + 1.076 - i * 0.123,
-      z + 1.759,
-      0.27 + 0.052 * Math.sin(i * 4),
-      0.022,
-      0.02,
-      cream,
-    )
-    box(bx + 0.176, y + 1.076 - i * 0.123, z + 1.759, 0.068, 0.022, 0.02, cream)
-  }
   bicycle(p, 16.25, y + 0.36, z + 1.08)
   // Stone courses across the sloping shop foundation.
   for (const s of [-1, 1])
@@ -377,6 +383,37 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
         5,
       )
     }
+  }
+  const door = entry.finish()
+  door.name = '面包店木门'
+  door.position.set(cx - 0.52, y, z + 0.2)
+  door.geometry.translate(-door.position.x, -door.position.y, -door.position.z)
+  const shade = canvas.finish()
+  shade.name = '条纹遮阳篷'
+  shade.position.set(cx, y + 2.78, z)
+  shade.geometry.translate(-cx, -y - 2.78, -z)
+  const bread = batches.map((batch, i) => {
+    const mesh = batch.finish()
+    mesh.name = '面包盘' + (i + 1)
+    return mesh
+  })
+  front.group.add(door, shade, ...bread)
+  function stock(i: number, fraction: number) {
+    bread[i].visible = fraction > 0
+    bread[i].position.z = (fraction - 1) * 0.21
+    bread[i].position.y = (fraction - 1) * 0.125
+  }
+  return {
+    group: front.group,
+    update(state: ReturnType<typeof shopHours>, together: boolean) {
+      front.update(state, together)
+      door.rotation.y = -1.34 * state.door
+      shade.scale.z = 0.16 + 0.84 * state.canopy
+      shade.scale.y = 0.45 + 0.55 * state.canopy
+      stock(0, state.first)
+      stock(1, state.second)
+      stock(2, state.third)
+    },
   }
 }
 

@@ -249,7 +249,7 @@ export function harbour(ground: (x: number, z: number) => number) {
   group.add(boat, smoke.mesh, halos.mesh)
   return {
     group,
-    update(t: number, h: number, lamps: number) {
+    update(t: number, h: number, lamps: number, oven?: number) {
       const distance = passage(h)
       flutter(t)
       cabin.visible = lamps > 0.001
@@ -276,7 +276,7 @@ export function harbour(ground: (x: number, z: number) => number) {
           [x, y, z] = ovens[k]
         const u = (i / 12 + t * (0.167 + k * 0.021)) % 1
         const wind = u * u * (3.68 + 0.52 * Math.sin(t * 0.73 + k))
-        const opacity = k === 0 ? breakfast + 0.47 * supper : 0.55 * breakfast + supper
+        const opacity = k === 0 ? (oven ?? breakfast) + 0.47 * supper : 0.55 * breakfast + supper
         smoke.place(
           i,
           x + wind + 0.16 * Math.sin(u * 9 + t * 0.8),

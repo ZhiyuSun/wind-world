@@ -7,6 +7,7 @@ export function timePanel(signal: AbortSignal, repaint: () => void) {
   const panel = document.getElementById('hours')!
   const readout = document.getElementById('readout')!
   const display = document.getElementById('watch')!
+  const doorClock = document.getElementById('doorClock')!
   const dial = document.getElementById('dial') as HTMLInputElement
   const flow = document.getElementById('flow')!
   const presets = document.getElementById('presets')!
@@ -23,7 +24,7 @@ export function timePanel(signal: AbortSignal, repaint: () => void) {
     if (lastMinute === minute) return
     lastMinute = minute
     const label = clockLabel(clock.hour)
-    display.textContent = readout.textContent = label
+    display.textContent = readout.textContent = doorClock.textContent = label
     toggle.title = '海湾时间 ' + label + ' · T 切换时段'
     dial.value = String(minute)
     dial.setAttribute('aria-valuetext', label)

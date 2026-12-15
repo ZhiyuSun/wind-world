@@ -1,3 +1,4 @@
+import { kitchen } from './kitchen.ts'
 import { createEvening } from './evening.ts'
 // The engine is allocated only in response to a user gesture.
 function buildSurf() {
@@ -61,7 +62,13 @@ function buildSurf() {
     )
   }
   source.start()
-  return { ctx, master, wind, evening: createEvening(ctx, master) }
+  return {
+    ctx,
+    master,
+    wind,
+    kitchen: kitchen(ctx, master, noise),
+    evening: createEvening(ctx, master),
+  }
 }
 
 export function createSound() {
@@ -87,6 +94,9 @@ export function createSound() {
     sync,
     wind(speed: number, lift: number) {
       if (enabled && !document.hidden) surf?.wind(speed, lift)
+    },
+    bakery(dt: number, near: number) {
+      if (enabled && !document.hidden) surf?.kitchen(dt, near)
     },
     evening(hour: number) {
       if (enabled && !document.hidden) surf?.evening(hour)
