@@ -101,6 +101,23 @@ export function createSound() {
     evening(hour: number) {
       if (enabled && !document.hidden) surf?.evening(hour)
     },
+    knock(inside: boolean) {
+      if (!surf || !enabled || document.hidden) return
+      const { ctx, master } = surf
+      const at = ctx.currentTime
+      for (const ratio of [1, 2.83]) {
+        const tone = ctx.createOscillator(),
+          volume = ctx.createGain()
+        tone.frequency.value = ratio * (inside ? 468 : 685)
+        const peak = (inside ? 0.054 : 0.078) / ratio
+        volume.gain.setValueAtTime(0, at)
+        volume.gain.linearRampToValueAtTime(peak, at + 0.004)
+        volume.gain.exponentialRampToValueAtTime(0.00001, at + 0.19)
+        tone.connect(volume).connect(master)
+        tone.start(at)
+        tone.stop(at + 0.2)
+      }
+    },
     pier(side: number) {
       if (!surf || !enabled || document.hidden) return
       const { ctx, master } = surf

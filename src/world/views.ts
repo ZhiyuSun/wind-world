@@ -1,3 +1,4 @@
+import { azimuth, sill } from './keeper.ts'
 import { pierBell } from './pier.ts'
 import { hullX, hullZ, passage, returnHour } from './homeward.ts'
 import { seat, bench, passOffset } from './bench.ts'
@@ -203,6 +204,33 @@ export function bakeryFrame(t: number, aspect: number, eye: Vector3, target: Vec
   eye.set(x + 18.84 + 0.09 * Math.sin(t * 0.19), 7.51 + 0.33 * narrow, z + 22.25 + 1.43 * narrow)
   target.set(x + 18.27 + 0.34 * narrow, 7.37 - 0.41 * narrow, z + 15.8)
   return 50 + 5 * narrow
+}
+
+// Looking past the gallery, separate the tower and the bay in the first shot.
+// Approach on a shallow arc, ending close enough to read the silhouette.
+export function keeperFrame(
+  t: number,
+  aspect: number,
+  eye: Vector3,
+  target: Vector3,
+  approach: number,
+) {
+  const narrow = MathUtils.clamp((1.35 - aspect) / 0.9, 0, 1)
+  const mix = MathUtils.smootherstep(approach, 0, 5.6)
+  const yaw = azimuth + (0.43 - 0.16 * narrow) * (1 - mix) + 0.052 * Math.sin(t * 0.19)
+  const range = MathUtils.lerp(38 + 8 * narrow, 3.7 + 2.05 * narrow, mix)
+  const side = MathUtils.lerp(3.95 * (1 - narrow), 0.28 * (1 - narrow), mix)
+  eye.set(
+    sill.x + Math.sin(yaw) * range,
+    MathUtils.lerp(20.7, 19.15, mix),
+    sill.z + Math.cos(yaw) * range,
+  )
+  target.set(
+    sill.x - Math.cos(yaw) * side,
+    MathUtils.lerp(16.85, 18.78 - 0.41 * narrow, mix),
+    sill.z + Math.sin(yaw) * side,
+  )
+  return MathUtils.lerp(43 + 8 * narrow, 46 + 8 * narrow, mix)
 }
 
 export function catFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {

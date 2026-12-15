@@ -1,3 +1,4 @@
+import { keeperWindow, seesKeeper, sill } from './keeper.ts'
 import { keepsakes } from './keepsakes.ts'
 import { meetsBoat, seesSeat, type LetterPlace } from './unsent.ts'
 import { seePier } from './pier.ts'
@@ -26,6 +27,7 @@ import {
   photoArc,
   catFrame,
   bakeryFrame,
+  keeperFrame,
   pierFrame,
   returnFrame,
   benchFrame,
@@ -68,6 +70,12 @@ export function createBay(
     flock = createFlock()
   const islands = createIslands(),
     glider = createGlider()
+  const keeper = keeperWindow()
+  islands.town.add(keeper.group)
+  let byWindow = false,
+    arrivedAt = 0,
+    answered = false,
+    flash = 0
   const sceneMail = keepsakes(islands.town, glider.plane)
   let letterPlace: LetterPlace = 'bench'
   const horizon = createHorizon()
@@ -86,6 +94,7 @@ export function createBay(
     look = new Vector3()
   const chase = new Vector3(),
     focus = new Vector3()
+  let night = 0
   let baking = false
   let doorstep = false
   let index = 0
@@ -120,7 +129,7 @@ export function createBay(
     const previous = index
     index = id === isletView ? id : MathUtils.euclideanModulo(id, shotNames.length)
     // Do not fly the camera through the whole bay between distant shots.
-    cut = (previous >= windView || index >= windView) && index !== previous
+    cut ||= (previous >= windView || index >= windView) && index !== previous
     frame = shot()
     aimX = aimY = 0
     aimZoom = 1
@@ -132,27 +141,29 @@ export function createBay(
     const input = snap ? 1 : 1 - Math.exp(-dt * 10)
     position.lerp(look.fromArray(frame.eye), ease)
     target.lerp(look.fromArray(frame.target), ease)
-    camera.fov = doorstep
-      ? bakeryFrame(t, camera.aspect, position, target)
-      : index === catView
-        ? catFrame(t, camera.aspect, position, target)
-        : index === townView || index === quayView
-          ? townFrame(index === quayView, t, camera.aspect, position, target)
-          : index === windView
-            ? windFrame(t, camera.aspect, position, target)
-            : index === isletView
-              ? isletFrame(t, camera.aspect, position, target)
-              : index === whaleView
-                ? whaleFrame(t, camera.aspect, position, target)
-                : index === reefView
-                  ? reefFrame(t, camera.aspect, position, target)
-                  : MathUtils.lerp(camera.fov, frame.fov, ease)
+    camera.fov = byWindow
+      ? keeperFrame(t, camera.aspect, position, target, motion.matches ? 6 : t - arrivedAt)
+      : doorstep
+        ? bakeryFrame(t, camera.aspect, position, target)
+        : index === catView
+          ? catFrame(t, camera.aspect, position, target)
+          : index === townView || index === quayView
+            ? townFrame(index === quayView, t, camera.aspect, position, target)
+            : index === windView
+              ? windFrame(t, camera.aspect, position, target)
+              : index === isletView
+                ? isletFrame(t, camera.aspect, position, target)
+                : index === whaleView
+                  ? whaleFrame(t, camera.aspect, position, target)
+                  : index === reefView
+                    ? reefFrame(t, camera.aspect, position, target)
+                    : MathUtils.lerp(camera.fov, frame.fov, ease)
     yaw = MathUtils.lerp(yaw, aimX, input)
     pitch = MathUtils.lerp(pitch, aimY, input)
     zoom = MathUtils.lerp(zoom, aimZoom, input)
     camera.zoom = zoom * Math.max(1, camera.aspect / 2.38)
     camera.position.copy(position)
-    if (index !== catView && !doorstep) {
+    if (index !== catView && !doorstep && !byWindow) {
       camera.position.x += 0.52 * Math.sin(t * 0.17)
       camera.position.y += 0.105 * Math.sin(t * 0.56)
     }
@@ -216,6 +227,7 @@ export function createBay(
     else chaseCamera(f, dt)
     camera.updateProjectionMatrix()
     const light = lighting(hour)
+    night = light.night
     illuminate(light)
     tower.update(t, light.lamps)
     sea.update(t, camera, light)
@@ -230,6 +242,7 @@ export function createBay(
     fleet.update(t)
     flock.update(t, f, camera.position)
     baking = islands.update(t, lit, light.lamps, light.hour, f.bellAge, letterPlace === 'boat')
+    keeper.update(t, light.lamps, answered, motion.matches ? 0 : flash, light.hour)
     sceneMail.update(letterPlace, t, f.mailAge)
     glider.update(f, t)
     for (const stream of streams) stream.mesh.visible = false
@@ -260,6 +273,30 @@ export function createBay(
 
   return {
     rig,
+    showWindow(visible: boolean, start: number) {
+      if (visible && !byWindow) cut = true
+      byWindow = visible
+      arrivedAt = start
+    },
+    setWindow(known: boolean, pulse: number) {
+      answered = known
+      flash = pulse
+    },
+    seesWindow: (f: Flight) => seesKeeper(f, camera, night),
+    hitWindow(x: number, y: number) {
+      const center = sill.clone().project(camera)
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight
+      const size =
+        (height * 0.96 * camera.zoom) /
+        (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(sill))
+      return (
+        center.z > 0 &&
+        center.z < 1 &&
+        Math.abs(x - (center.x + 1) * width * 0.5) < Math.max(23, size) &&
+        Math.abs(y - (1 - center.y) * height * 0.5) < Math.max(23, size * 1.15)
+      )
+    },
     kitchenVolume() {
       if (!baking) return 0
       const origin = islands.town.position
@@ -280,7 +317,7 @@ export function createBay(
     meetsBoat: (f: Flight) => meetsBoat(f, hour, camera),
     seesPier: (f: Flight) => seePier(f, camera),
     framePhoto(f: Flight) {
-      if (f.mode === 'ready') rig.begin(target, photoArc(index))
+      if (f.mode === 'ready') rig.begin(target, byWindow ? 0.18 : photoArc(index))
       else if (f.returnMix > 0.9) rig.begin(focus, photoArc(quayView))
       else if (f.benchMix > 0.9) rig.begin(focus, photoArc(catView))
       else rig.begin(new Vector3(f.x, f.y, f.z))

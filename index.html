@@ -190,6 +190,36 @@
         </div>
       </footer>
 
+      <button id="keeper" hidden title="守夜人的窗 · K">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V9a7 7 0 0 1 14 0v12M3 21h18M5 10h14M12 2v19"/></svg>
+        <span id="keeperLabel">灯塔的窗</span><kbd>K</kbd>
+      </button>
+      <dialog id="logbook" aria-labelledby="logTitle">
+        <article>
+          <header>归航灯塔　／　夜班记录 <span>第 47 页</span></header>
+          <h2 id="logTitle">那扇一直亮着的窗</h2>
+          <svg viewBox="0 0 364 65" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+            <path d="M3 56l30-3 15-7 28 2 11-8 10 3 9-2 15 7 14-1 14 7 25 1m4 3h80m27 0h74M49 62h62m24-2h17m52 4h33M13 52h16M110 36h27v-9h-27zM113 26v-9h21v9m-24-10 14-10 13 10zM114 36l-3 8m21-8 3 11M124 6V1m14 21 176-11-159 20" />
+            <path fill="#be5035" d="M114 36h18l1 5-19-2zM110 16l14-10 13 10z"/>
+            <path fill="#fac261" d="M118 19h12v6h-12z"/>
+            <path d="M244 38l48-12-15 26-10-10-7 6 1-7zM261 41l31-15-25 16" fill="#d35737" stroke="#93492b"/>
+            <path d="M180 47q30-21 59-9" stroke-dasharray="3 6"/>
+          </svg>
+          <div class="watchLines">
+            <p>接班。西北风。灯器正常。</p>
+            <p>小孩又搬了把凳子来。鞋底全是沙。我扫到第三遍，他才说，今天把作文折成飞机放出去了。</p>
+            <p>问他等谁，说等长大以后的自己。</p>
+            <p>十点，趴在值班簿上睡着了。把他抱下楼才发现，他在「未归船只」那栏，给一架纸飞机留了格子。</p>
+            <p>我把窗边的灯拧亮了些。飞回来，敲两下就行。</p>
+            <p class="watchSign">守夜人　老周</p>
+            <p id="logReply" hidden>补记　红纸飞机，已归。小家伙醒了，非要自己打这个勾。<strong>✓</strong></p>
+          </div>
+          <div class="watchActions">
+            <button id="leaveLog">合上簿子</button>
+            <button id="knock">轻轻敲两下</button>
+          </div>
+        </article>
+      </dialog>
       <button id="story" hidden aria-haspopup="dialog" title="未寄出的信 · L">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v13H2zM2 6l10 8L22 6M2 19l7-7m13 7-7-7"/></svg>
         <span id="storyLabel"></span><kbd>L</kbd>

@@ -1,3 +1,5 @@
+import { watchSequence } from './world/keeper.ts'
+import './ui/keeper.css'
 import { beforeOpening } from './world/bakery.ts'
 import { clockLabel } from './world/daylight.ts'
 import { travelTime, unsent } from './world/unsent.ts'
@@ -56,6 +58,54 @@ const mail = unsent({
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
 })
+const logbook = get<HTMLDialogElement>('logbook')
+const watch = watchSequence()
+let byWindow = locationView === 'keeper'
+let noticed = false
+let arrivedAt = 0
+function refreshWindow() {
+  const here = byWindow && !flying()
+  get('keeper').hidden =
+    watch.active || !(here || (flying() ? noticed : shot === 0 || shot === quayView))
+  get('keeperLabel').textContent = here ? '翻值夜簿' : noticed && flying() ? '停飞看窗' : '灯塔的窗'
+  get('keeper').setAttribute('aria-haspopup', here ? 'dialog' : 'false')
+  get('keeper').title = here
+    ? '翻值夜簿 · K'
+    : flying()
+      ? '结束本次飞行，去灯塔 · K'
+      : '守夜人的窗 · K'
+  bay?.showWindow(here, arrivedAt)
+}
+function leaveWindow() {
+  byWindow = false
+  watch.stop()
+  bay?.showWindow(false, 0)
+}
+function visitWindow() {
+  if (reading() || watch.active) return
+  time.close()
+  clearControls()
+  if (flying()) back()
+  if (paused && bay?.rig.active) actions.pause()
+  if (world.classList.contains('quiet')) hide()
+  if (lighting(time.clock.hour).night < 0.7) time.set(22, false)
+  doorstep = false
+  shot = quayView
+  byWindow = true
+  arrivedAt = paused ? elapsed - 6 : elapsed
+  updateShot(0)
+  last = 0
+}
+function readLog() {
+  if (!byWindow || flying() || reading() || watch.active) return
+  time.close()
+  clearControls()
+  get('logReply').hidden = !journal.answered()
+  get('knock').textContent = journal.answered() ? '再敲两下' : '轻轻敲两下'
+  logbook.showModal()
+  logbook.scrollTop = 0
+  last = 0
+}
 let foundNote = false
 const shots = [...regularShots, excursions.islet.name]
 let previousTime: Clock | undefined
@@ -68,12 +118,16 @@ const time = timePanel(on, () => {
   bay?.setHour(time.clock.hour)
   request()
 })
-const reading = () => postcard.open || journal.dialog.open || story.dialog.open
+const reading = () => logbook.open || postcard.open || journal.dialog.open || story.dialog.open
 const pausedNow = () => paused || reading()
 let bay: ReturnType<typeof createBay> | undefined
 let doorstep = locationView === 'bakery'
 let paused = motion.matches,
-  shot = doorstep ? townView : (destinations.find((view) => view.key === locationView)?.id ?? 0),
+  shot = byWindow
+    ? quayView
+    : doorstep
+      ? townView
+      : (destinations.find((view) => view.key === locationView)?.id ?? 0),
   elapsed = 0,
   last = 0,
   raf = 0,
@@ -149,12 +203,14 @@ function morningLabel() {
   get('morningClock').textContent = clockLabel(beforeOpening(together))
 }
 function refreshStory() {
+  refreshWindow()
   morningLabel()
   bay?.setLetterPlace(mail.place)
   story.update(mail.place, !flying() && shot === catView, foundNote, !flying() && shot === 0)
   if (flight.mailAge >= 0 && mail.place === 'wing') story.trigger.hidden = true
 }
 function visit(id: number) {
+  leaveWindow()
   story.dialog.close()
   shot = id
   doorstep = false
@@ -486,12 +542,25 @@ function render(now: number) {
   if (flying() && !pausedNow())
     sound.wind(flight.speed, flight.current + Math.sin((Math.PI * flight.wind) / 5.5))
   else sound.wind(0, 0)
+  const finished = byWindow && !flying() && advancing && watch.tick(dt, sound.knock)
+  if (finished) refreshWindow()
+  bay?.setWindow(journal.answered() || finished, watch.flash)
   const snap = pausedNow() && (motion.matches || now >= settle)
   bay?.setHour(time.clock.hour)
   const dialog = reading()
   bay?.draw(elapsed, dialog ? 0 : dt, flight, snap)
+  if (finished) {
+    const first = !journal.answered()
+    journal.answer()
+    if (!world.classList.contains('quiet'))
+      notice(first ? '里面也敲了两下。值夜簿上多了一个勾。' : '这回，里面也敲了两下。')
+  }
   if (bay && advancing) sound.bakery(dt, bay.kitchenVolume())
   if (flying() && advancing && bay) {
+    if (!noticed && bay.seesWindow(flight)) {
+      noticed = true
+      refreshWindow()
+    }
     if (!flight.sawPier && bay.seesPier(flight)) flight.sawPier = true
     if (dt > 0 && !reading()) observeStory(dt)
     journal.record(flight)
@@ -508,10 +577,11 @@ function move() {
 function updateShot(delta: number) {
   if (bay?.rig.active) actions.pause()
   if (delta || shot !== townView) doorstep = false
+  if (delta || shot !== quayView) leaveWindow()
   const count =
     journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
   shot = (shot + delta + count) % count
-  get('homeward').hidden = shot !== quayView
+  get('homeward').hidden = byWindow || shot !== quayView
   get('shot').textContent = shots[shot]
   get('launchText').textContent =
     shot === catView ? '掠过长椅' : shot >= windView ? '从这里起飞' : '乘风起飞'
@@ -523,6 +593,13 @@ function updateShot(delta: number) {
       : '初晴海湾'
   get('chapterTag').textContent =
     destinations.find((view) => view.id === shot)?.label ?? 'BAY OF FIRST LIGHT'
+  if (byWindow) {
+    get('chapterName').textContent = '守夜人的窗'
+    get('chapterTag').textContent = 'THE NIGHT WATCH'
+    get('shot').textContent = '归航灯塔'
+    get('launchText').textContent = '从码头起飞'
+    get('launch').title = '从码头起飞 · Enter'
+  }
   get('steps').replaceChildren(
     ...shots.slice(0, count).map((_, i) => {
       const dash = document.createElement('i')
@@ -543,6 +620,9 @@ function hide() {
 function launch(withBoat = false) {
   if (flying()) return
   clearControls()
+  noticed = false
+  watch.stop()
+  if (byWindow) arrivedAt = elapsed - 6
   const local = destinations.find((view) => view.id === shot)
   if (local) launchNear(flight, local.start)
   else enterFlight(flight, motion.matches)
@@ -626,6 +706,11 @@ const actions: Record<string, () => void> = {
     last = 0
   },
   revisit() {
+    if (journal.atWindow()) {
+      journal.dialog.close()
+      visitWindow()
+      return
+    }
     if (!journal.foundIsland()) return
     journal.dialog.close()
     if (flying() && flight.nearIsland) {
@@ -637,6 +722,23 @@ const actions: Record<string, () => void> = {
       shot = isletView
       updateShot(0)
     }
+  },
+  keeper() {
+    if (byWindow && !flying()) readLog()
+    else visitWindow()
+  },
+  leaveLog: () => logbook.close(),
+  knock() {
+    if (!logbook.open || !byWindow || watch.active) return
+    logbook.close()
+    if (paused) actions.pause()
+    if (lighting(time.clock.hour).night < 0.7) time.set(22, false)
+    arrivedAt = elapsed - 6
+    watch.start()
+    refreshWindow()
+    updateShot(0)
+    last = 0
+    request()
   },
   story: openStory,
   accept: acceptMail,
@@ -733,7 +835,7 @@ function controls() {
     },
     { signal: on },
   )
-  for (const dialog of [postcard, journal.dialog, story.dialog])
+  for (const dialog of [postcard, journal.dialog, story.dialog, logbook])
     dialog.addEventListener(
       'close',
       () => {
@@ -767,6 +869,7 @@ function controls() {
     KeyB: 'bench',
     KeyV: 'homeward',
     KeyN: 'morning',
+    KeyK: 'keeper',
     Digit1: 'sky',
     Digit2: 'ocean',
     Digit3: 'bayRoute',
@@ -898,6 +1001,8 @@ function controls() {
         Math.hypot(down.clientX - e.clientX, down.clientY - e.clientY) < 5
       ) {
         if (world.classList.contains('quiet')) hide()
+        else if (!flying() && byWindow && !bay?.rig.active && bay?.hitWindow(e.offsetX, e.offsetY))
+          readLog()
         else if (
           !flying() &&
           shot === catView &&
@@ -974,6 +1079,8 @@ async function start() {
   try {
     await painting.decode()
     if (on.aborted) return
+    if (byWindow && !new URLSearchParams(location.search).has('time')) time.set(22, false)
+    if (byWindow && paused) arrivedAt = -6
     bay = createBay(canvas, painting, motion)
     bay.resize()
     refreshStory()

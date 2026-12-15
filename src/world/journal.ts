@@ -14,6 +14,12 @@ export const pages = {
     '风从彩旗的一头跑到另一头。飞出好远，耳朵里还留着那一声。',
     'M8 13q12 5 24 0M11 14l2 5 3-4m9 0 3 4 1-5M14 27c4-4 0-8 6-9 6 1 2 5 6 9Z M18 29q2 3 4 0M20 18v-3',
   ],
+  keeper: [
+    '那扇一直亮着的窗',
+    '奇遇',
+    '我在玻璃上敲了两下。隔了一小会儿，里面也敲了两下。值夜簿上，我的名字叫「红纸飞机」。',
+    'M11 30V16a9 9 0 0 1 18 0v14M8 30h24M11 16h18M20 7v9M14 22l12-3-5 8-2-4Z',
+  ],
   tea: [
     '两只搪瓷杯',
     '来信',
@@ -121,6 +127,8 @@ export function reached(f: Flight, id: Page) {
       return f.departed && f.clock >= 2.8
     case 'pier':
       return f.sawPier
+    case 'keeper':
+      return false // A deliberate response at the sill, never a proximity award.
     case 'tea':
       return f.deliveredMail
     case 'sail':
@@ -216,6 +224,15 @@ export function createJournal(storage: Pick<Storage, 'getItem' | 'setItem'>) {
     reload,
     save,
     pending,
+    answer(capture: () => string | undefined) {
+      const previous = records.get('keeper') ?? read('keeper')
+      if (previous) {
+        records.set('keeper', previous)
+        return false
+      }
+      save({ id: 'keeper', time: Date.now(), note: '', photo: capture() })
+      return true
+    },
     collect(f: Flight, capture: () => string | undefined) {
       let added = false
       let photo: string | undefined

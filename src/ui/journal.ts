@@ -28,6 +28,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     getItem: (k) => localStorage.getItem(k),
     setItem: (k, v) => localStorage.setItem(k, v),
   })
+  let islandAction = ''
   let doorway: string | undefined
   let selected: RecordPage | undefined
   let entries: RecordPage[] = []
@@ -66,7 +67,10 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     photo.src = selected?.photo ?? byId<HTMLImageElement>('painting').src
     photo.alt = selected?.photo ? name + '的飞行照片' : '初晴海湾的云'
     seal.innerHTML = stamp(selected?.id ?? 'departure')
-    byId('revisit').hidden = selected?.id !== 'islet' && selected?.id !== 'chime'
+    const atSill = selected?.id === 'keeper'
+    byId('revisit').hidden = !atSill && selected?.id !== 'islet' && selected?.id !== 'chime'
+    byId('revisit').classList.toggle('toTower', atSill)
+    byId('revisit').textContent = atSill ? '回灯塔' : islandAction
     note.hidden = !selected
     note.value = selected?.note ?? ''
     for (const [j, b] of Array.from(list.children).entries())
@@ -75,6 +79,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     status()
   }
   function open() {
+    islandAction = byId('revisit').textContent ?? ''
     journal.reload()
     entries = Array.from(journal.records.values()).sort((a, b) => b.time - a.time)
     list.replaceChildren(
@@ -124,6 +129,14 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
   return {
     dialog,
     open,
+    atWindow: () => selected?.id === 'keeper',
+    answered: () => journal.records.has('keeper'),
+    answer() {
+      if (journal.answer(capture)) {
+        trigger.classList.add('fresh')
+        trigger.setAttribute('aria-label', '风行手记，有新记录')
+      }
+    },
     foundIsland: () => journal.records.has('islet'),
     record(f: Flight) {
       // Frame the stone silhouette on entry, but only file it after the exit.
