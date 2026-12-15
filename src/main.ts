@@ -1,3 +1,5 @@
+import { cinema } from './ui/summer.ts'
+import { preludeHour, preludeSeconds } from './world/prelude.ts'
 import { watchSequence } from './world/keeper.ts'
 import './ui/keeper.css'
 import { beforeOpening } from './world/bakery.ts'
@@ -49,6 +51,7 @@ const postcard = get<HTMLDialogElement>('postcard')
 const locationView = new URLSearchParams(location.search).get('view')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const sound = createSound()
+const film = cinema(sound.film, request)
 const flight = createFlight()
 const pilot = pilotInput(get('stick'))
 const events = new AbortController()
@@ -157,6 +160,7 @@ function syncLetter() {
   }
 }
 function updatePaper() {
+  get('summer').hidden = flying() || shot !== 0
   get('unfold').hidden = flying() || shot !== 0 || !letter || !previousPage(letter)
   bay?.showSquares(journal.unfolded())
 }
@@ -589,8 +593,38 @@ function choose(course: Course) {
   if (paused) actions.pause()
 }
 
+function startFilm() {
+  if (film.active || flying() || reading() || shot !== 0 || !bay || bay.rig.active) return
+  time.close()
+  clearControls()
+  notice('')
+  if (world.classList.contains('quiet')) hide()
+  film.start()
+}
+
+function finishFilm(exit: 'return' | 'fly' | 'complete' = 'return') {
+  if (!film.active) return
+  film.stop(exit === 'complete')
+  last = 0
+  bay?.setHour(time.clock.hour)
+  if (!lost) bay?.draw(elapsed, 0, flight, true)
+  if (exit === 'fly') launch()
+  else {
+    get('summer').blur()
+    request()
+  }
+}
+
 function render(now: number) {
   raf = 0
+  if (film.active) {
+    const t = film.frame(now)
+    if (t >= preludeSeconds) return finishFilm('complete')
+    bay?.setHour(preludeHour(t, motion.matches))
+    bay?.draw(motion.matches ? 0 : t, 0, flight, true, t)
+    if (film.running) request()
+    return
+  }
   const dt = last ? Math.min(0.08, (now - last) / 1000) : 0
   last = now
   const advancing = !pausedNow()
@@ -738,6 +772,11 @@ function photo() {
   })
 }
 const actions: Record<string, () => void> = {
+  summer: startFilm,
+  holdFilm: film.hold,
+  muteFilm: film.mute,
+  leaveFilm: () => finishFilm(),
+  flyNow: () => finishFilm('fly'),
   launch: () => launch(),
   homeward: () => launch(true),
   morning() {
@@ -962,6 +1001,7 @@ function controls() {
     ArrowLeft: 'prev',
     ArrowRight: 'next',
     KeyM: 'sound',
+    KeyC: 'summer',
     Space: 'pause',
     KeyO: 'orbit',
     KeyP: 'photo',
@@ -987,6 +1027,17 @@ function controls() {
     'keydown',
     (e) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || reading()) return
+      if (film.active) {
+        if (e.repeat) return
+        if (e.code === 'Enter' && e.target instanceof HTMLButtonElement) return
+        if (e.code === 'Escape') finishFilm()
+        else if (e.code === 'Enter') finishFilm('fly')
+        else if (e.code === 'Space') film.hold()
+        else if (e.code === 'KeyM') film.mute()
+        else return
+        e.preventDefault()
+        return
+      }
       if (time.handles(e)) return
       if (e.code === 'KeyT' && !e.repeat) {
         e.preventDefault()
@@ -1151,7 +1202,8 @@ function controls() {
   document.addEventListener(
     'visibilitychange',
     () => {
-      void sound.sync()
+      if (film.active) film.sync()
+      else void sound.sync()
       clearControls()
       last = 0
       if (!document.hidden) request()
@@ -1163,6 +1215,7 @@ function controls() {
     (e) => {
       e.preventDefault()
       lost = true
+      if (film.active) finishFilm()
       cancelAnimationFrame(raf)
       raf = 0
       notice('图形连接中断，正在等待恢复…', true)

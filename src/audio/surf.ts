@@ -1,3 +1,4 @@
+import { summerPlayer } from './summer.ts'
 import { kitchen } from './kitchen.ts'
 import { createEvening } from './evening.ts'
 // The engine is allocated only in response to a user gesture.
@@ -68,6 +69,7 @@ function buildSurf() {
     wind,
     noise,
     kitchen: kitchen(ctx, master, noise),
+    summer: summerPlayer(ctx, master),
     evening: createEvening(ctx, master),
   }
 }
@@ -75,17 +77,31 @@ function buildSurf() {
 export function createSound() {
   let surf: ReturnType<typeof buildSurf> | undefined
   let enabled = false
+  let screening = false
+  let audibleFilm = false
   let suspendTimer = 0
   async function sync() {
     if (!surf) return
     const { ctx, master } = surf
     window.clearTimeout(suspendTimer)
-    const audible = enabled && !document.hidden
+    const audible = (screening ? audibleFilm : enabled) && !document.hidden
     master.gain.setTargetAtTime(audible ? 0.65 : 0, ctx.currentTime, 0.11)
     if (audible) await ctx.resume()
     else suspendTimer = window.setTimeout(() => void ctx.suspend(), 560)
   }
   return {
+    // A user explicitly requests sound for this screening. Restore the
+    // original ambient mix when control returns to the pilot.
+    film(offset: number, playing: boolean, audible: boolean) {
+      screening = offset >= 0
+      audibleFilm = audible
+      if (screening && audible) surf ??= buildSurf()
+      if (!surf) return
+      if (screening) surf.evening(0)
+      if (screening && playing && audible) surf.summer.play(offset)
+      else surf.summer.stop()
+      void sync().catch(() => {})
+    },
     async toggle() {
       surf ??= buildSurf()
       enabled = !enabled

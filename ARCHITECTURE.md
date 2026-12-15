@@ -27,6 +27,8 @@
 | `src/world/bay.ts` | 相机插值、倒影与云层合成、尺寸和 GPU 资源管理 |
 | `src/world/sea.ts`、`water.frag` | 绘景纹理、可重复噪声、反射纹理与水面着色 |
 | `src/world/sailing.ts` | 共享几何体的船、旗帜动画、海鸟与飞行轨迹 |
+| `src/world/prelude.ts`、`src/ui/summer.ts` | 独立序章时钟、可见性、播放控制与字幕。主循环优先绘制序章，暂停飞行、昼夜和手记更新。四个镜头由 `views.ts` 的 `summerFrame` 控制 |
+| `src/audio/summer.ts` | 首次点播合成并缓存 24 kHz 双声道主题，按序章秒数续播。退出后恢复环境声开关 |
 | `src/audio/surf.ts` | 首次启用声音时创建音频图，按可见性淡入淡出 |
 | `scripts/standalone.mjs` | 检查构建产物，保留 Three.js 声明，内联为离线 HTML |
 

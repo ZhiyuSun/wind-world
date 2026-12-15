@@ -1,0 +1,195 @@
+#chapter {
+  position: relative;
+}
+#summer {
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateY(calc(-100% - 15px));
+  padding: 9px 15px 9px 11px;
+  border: 1px solid #fff8;
+  border-radius: 28px;
+  background: #082d4b80;
+  backdrop-filter: blur(12px);
+  color: #fff8e7;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  pointer-events: auto;
+}
+#summer:hover {
+  background: #0a3856cc;
+}
+#summer small {
+  color: #ffe3a7;
+  font-variant-numeric: tabular-nums;
+}
+#summer svg {
+  width: 19px;
+  stroke-width: 1.35;
+}
+.showing :is(.hud, .shade, #stick, #story, #keeper, #notice, #handoff) {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+#cinema {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  color: #fffaf0;
+  background: linear-gradient(0deg, #041c364d, transparent 24%);
+}
+#matte {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  z-index: 4;
+  background: #071d30;
+  pointer-events: none;
+}
+#summerTitle,
+#dedication {
+  position: absolute;
+  left: 7.4%;
+  bottom: 24%;
+  font:
+    500 clamp(20px, 2.1vw, 33px)/1.95 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.12em;
+  text-shadow:
+    0 1px 5px #07294796,
+    0 4px 24px #062440ba;
+}
+#summerTitle h2 {
+  margin: 7px 0 0;
+  font:
+    500 clamp(30px, 4.45vw, 80px)/1.32 'Songti SC',
+    'STSong',
+    serif;
+  letter-spacing: 0.13em;
+  white-space: nowrap;
+}
+#summerTitle small {
+  font: 550 clamp(11px, 1vw, 16px) system-ui;
+  letter-spacing: 0.16em;
+}
+#summerTitle small:before {
+  content: '';
+  display: inline-block;
+  width: 2.7em;
+  height: 2px;
+  margin: 0 13px 4px 0;
+  background: #ffdd93;
+}
+.filmBar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  right: var(--gutter);
+}
+.filmBar button {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #fff6;
+  background: #08264175;
+  backdrop-filter: blur(10px);
+  height: 40px;
+  min-width: 40px;
+  border-radius: 25px;
+  font: 500 13px system-ui;
+  letter-spacing: 0.1em;
+}
+.filmBar button:hover {
+  background: #123d57dc;
+}
+.filmBar svg {
+  width: 18px;
+}
+#leaveFilm,
+#flyNow {
+  padding: 0 16px;
+}
+#flyNow {
+  background: #fff5dc;
+  color: #133956;
+}
+#flyNow:hover {
+  background: white;
+}
+#filmProgress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  transform-origin: left;
+  background: #ffe6b1;
+}
+@media (max-width: 680px), (max-height: 475px) {
+  #summer {
+    font-size: 13px;
+    padding: 7px 12px;
+    transform: translateY(calc(-100% - 10px));
+  }
+  #dedication {
+    font-size: clamp(16px, 4.5vw, 21px);
+  }
+  #summerTitle h2 {
+    font-size: clamp(23px, 8.6vw, 36px);
+  }
+  #summerTitle,
+  #dedication {
+    bottom: 20%;
+  }
+  .filmBar {
+    gap: 5px;
+  }
+  #leaveFilm,
+  #flyNow {
+    padding: 0 11px;
+  }
+}
+@media (max-height: 475px) {
+  #summerTitle,
+  #dedication {
+    bottom: 30%;
+  }
+  #summer {
+    padding: 5px 10px;
+  }
+  .filmBar {
+    bottom: 10px;
+  }
+}
+
+/* A soft vignette follows the type, leaving the sail and the sunlit sky clear. */
+#summerTitle::before,
+#dedication::before {
+  content: '';
+  position: absolute;
+  inset: -85% -42% -90% -55%;
+  background: radial-gradient(ellipse, #051c36ad, #09243d70 40%, transparent 72%);
+  z-index: -1;
+}
+#summerTitle,
+#dedication {
+  isolation: isolate;
+  pointer-events: none;
+}
+@media (max-aspect-ratio: 6/5) {
+  #dedication {
+    top: 12%;
+    bottom: auto;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #summerTitle {
+    bottom: 15%;
+  }
+}

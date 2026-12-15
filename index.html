@@ -100,6 +100,10 @@
         <div class="chapter" id="chapter">
           <span lang="en"><i></i><b id="chapterTag">BAY OF FIRST LIGHT</b><b id="doorClock" hidden></b></span>
           <h1 id="chapterName">初晴海湾</h1>
+          <button id="summer" title="播放有声序章 · C" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4Z" fill="currentColor"/></svg>
+            有声序章 <small>00:24</small>
+          </button>
           <div class="departures">
             <button id="launch" title="乘风起飞 · Enter" disabled>
               <svg viewBox="0 0 24 24">
@@ -382,6 +386,22 @@
           </div>
         </article>
       </dialog>
+      <div id="matte" aria-hidden="true"></div>
+      <section id="cinema" aria-label="把星期三折成飞机 · 有声序章" hidden>
+        <div id="summerTitle"><small>风 栖 之 境　／　序 章</small><h2>把星期三折成飞机</h2></div>
+        <p id="dedication">献给那些曾经热爱生活，<br />后来有些疲惫，<br />却依然期待重新出发的人。</p>
+        <div class="filmBar">
+          <button id="holdFilm" aria-label="暂停序章" title="暂停或继续 · 空格">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M8 5v14m8-14v14" stroke-width="3"/><path class="on" d="M7 5l11 7-11 7Z"/></svg>
+          </button>
+          <button id="muteFilm" aria-label="静音" title="切换声音 · M">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 9l6 6m0-6-6 6"/><path class="off" d="M16 9q3 3 0 6m3-10q6 7 0 14"/></svg>
+          </button>
+          <button id="leaveFilm" title="回海风邮局 · Esc">退出</button>
+          <button id="flyNow" title="立即起飞 · Enter">乘风起飞 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        </div>
+        <div id="filmProgress"></div>
+      </section>
       <p id="notice" role="status"></p>
       <noscript>请启用 JavaScript，进入初晴海湾。</noscript>
     </main>

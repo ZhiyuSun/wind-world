@@ -25,6 +25,7 @@ import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import {
   follow,
+  summerFrame,
   photoArc,
   catFrame,
   companionFrame,
@@ -225,8 +226,12 @@ export function createBay(
     camera.fov = MathUtils.lerp(start.fov, fov, u)
   }
 
-  function draw(t: number, dt: number, f: Flight, snap = false) {
-    if (rig.active) rig.apply(dt)
+  function draw(t: number, dt: number, f: Flight, snap = false, prelude = -1) {
+    if (prelude >= 0) {
+      camera.fov = summerFrame(prelude, camera.aspect, camera.position, look, motion.matches)
+      camera.zoom = 1
+      camera.lookAt(look)
+    } else if (rig.active) rig.apply(dt)
     else if (f.mode === 'ready') viewpoint(t, dt, snap)
     else chaseCamera(f, dt)
     camera.updateProjectionMatrix()

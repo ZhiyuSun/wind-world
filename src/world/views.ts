@@ -1,3 +1,4 @@
+import { shotAt, shotTime } from './prelude.ts'
 import { azimuth, sill } from './keeper.ts'
 import { pierBell } from './pier.ts'
 import { hullX, hullZ, passage, returnHour } from './homeward.ts'
@@ -7,7 +8,7 @@ import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import { Vector3, MathUtils, type PerspectiveCamera } from 'three'
 import { archReef } from './waters.ts'
 import { whalePath } from './whales.ts'
-import { route, excursions } from './flight.ts'
+import { route, excursions, launch } from './flight.ts'
 
 // eye, point of interest and vertical field of view (metres / degrees).
 export const views = [
@@ -364,3 +365,67 @@ export function pierFrame(
   target.y -= blend * (3.65 + 1.65 * narrow)
   return fov + blend * 4
 }
+
+// Four three-bar takes. Cut on a downbeat rather than sweeping through the
+// buildings. The last lens lands on the actual post office takeoff mark.
+export function summerFrame(
+  seconds: number,
+  aspect: number,
+  eye: Vector3,
+  target: Vector3,
+  still = false,
+) {
+  const u = shotTime(seconds, still)
+  const n = MathUtils.clamp(1.46 - aspect, 0, 1)
+  const sweep = u * 0.55 + 0.45 * MathUtils.smootherstep(u, 0, 1)
+  switch (shotAt(seconds)) {
+    case 0: {
+      const angle = -0.62 + 0.64 * sweep
+      const radius = 13 + 5 * n + 3.1 * sweep
+      eye.set(
+        4.1 + radius * Math.sin(angle),
+        1.14 + 3.5 * sweep + 0.76 * n,
+        -6 + radius * Math.cos(angle),
+      )
+      const side = (1 - n) * (4.15 - 1.2 * sweep)
+      target.set(
+        4.1 - side * Math.cos(angle),
+        3.29 + 0.18 * sweep - 0.72 * n,
+        -6 + side * Math.sin(angle),
+      )
+      return 41 + 10 * n
+    }
+    case 1: {
+      const angle = -0.29 + sweep * 0.51
+      const radius = 3.03 - 0.77 * sweep + n * 1.76
+      target.set(bench.x, seat.y + 0.34, bench.z)
+      eye.set(
+        bench.x + radius * Math.sin(angle),
+        seat.y + 1.06 - 0.26 * sweep + 0.25 * n,
+        bench.z + radius * Math.cos(angle),
+      )
+      return 43 + 13 * n + 1.5 * sweep
+    }
+    case 2: {
+      const radius = 51 + 17 * n + 7 * u
+      const angle = 1.34 - sweep * 0.58
+      const x = route[2].x,
+        z = route[2].z
+      eye.set(x + radius * Math.sin(angle), 10.8 + 12.4 * sweep, z + radius * Math.cos(angle))
+      target.set(x + 5 + 3 * n, 13.5 - 2 * sweep, z + 4)
+      return 42 + 11 * n
+    }
+    default: {
+      const v = vista(aspect)
+      const pull = 1 - MathUtils.smootherstep(u, 0, 1)
+      eye.fromArray(v.eye)
+      target.fromArray(v.target)
+      eye.x += 1.58 * pull
+      eye.y -= 1.94 * pull
+      eye.z -= (4.6 + 3.3 * n) * pull
+      target.lerp(summerFocus, pull * 0.97)
+      return v.fov - 6 * pull
+    }
+  }
+}
+const summerFocus = new Vector3(launch.x - 0.08, launch.y + 0.07, launch.z - 0.02)
