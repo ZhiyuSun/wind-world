@@ -1,3 +1,5 @@
+import { harbour } from './harbour.ts'
+import { bakery, finishHouse, quayDetails, clothesline } from './street.ts'
 import { meadow } from './meadow.ts'
 import { swell } from './breeze.ts'
 import { Group } from 'three'
@@ -15,7 +17,8 @@ const wood = [0x18878d, 0x1e646f, 0x49766b, 0x3b81a5]
 
 function settlement(town: boolean) {
   const group = new Group()
-  const { quad, tri, beam, box, finish } = parts()
+  const batch = parts()
+  const { quad, tri, beam, box, finish } = batch
   const panes = [parts(), parts(), parts()]
   function windowLight(x: number, y: number, z: number, w: number, h: number, d: number) {
     const index = Math.abs(Math.floor(x * 17 + y * 9 + z * 3)) % 5
@@ -161,7 +164,20 @@ function settlement(town: boolean) {
       for (let i = 0; i < steps; i++) {
         path.push([x + (dx * i) / steps, z + (dz * i) / steps, width])
         const w = width * (0.95 + 0.04 * Math.sin(i))
-        quad(p(i, -w), p(i, w), p(i + 0.98, w), p(i + 0.98, -w), i % 3 ? 0xe5c591 : 0xf2d7a5)
+        if (town) {
+          const edges = [-width, -width * 0.38 + 0.14 * (i % 2), width * 0.34 + 0.18 * (i % 2), width]
+          for (let k = 0; k < 3; k++) {
+            const l = edges[k] + 0.008,
+              r = edges[k + 1] - 0.008
+            quad(
+              p(i, l),
+              p(i, r),
+              p(i + 0.988, r),
+              p(i + 0.988, l),
+              [0xd7b592, 0xf4d4a6, 0xe9c599, 0xe6c9a9, 0xe4ba8f][(i * 3 + k * k + j) % 5],
+            )
+          }
+        } else quad(p(i, -w), p(i, w), p(i + 0.98, w), p(i + 0.98, -w), i % 3 ? 0xe5c591 : 0xf2d7a5)
         for (const side of [-1, 1]) {
           const a = p(i, width * side),
             b = p(i + 1, width * side)
@@ -242,7 +258,7 @@ function settlement(town: boolean) {
     const doorZ = z + d / 2
     // Short flights of stone steps meet each downhill entrance.
     const drop = y + 0.34 - ground(x, doorZ + 1.65)
-    if (drop > 0) {
+    if (drop > 0 && x !== 18) {
       const count = Math.max(2, Math.ceil(drop / 0.22))
       for (let i = 0; i < count; i++) {
         const top = y + 0.34 - (i * drop) / count
@@ -282,7 +298,7 @@ function settlement(town: boolean) {
     for (const s of [-1, 1]) {
       const front = z + s * d * 0.5
       tri([x - w * 0.5, eave, front], [x + w * 0.5, eave, front], [x, ridge, front], wall, 0.92)
-      box(x, ridge - 0.84, front, 0.58, 0.69, 0.09, iron)
+      if (x !== 18 || s < 0) box(x, ridge - 0.84, front, 0.58, 0.69, 0.09, iron)
       const a = z - d * 0.5 - 0.36,
         b = z + d * 0.5 + 0.36
       const end = x + s * r
@@ -326,6 +342,7 @@ function settlement(town: boolean) {
         const f = front
         for (let level = 0; level < levels; level++) {
           const wy = y + 1.47 + level * 2.36
+          if (x === 18 && s > 0) continue
           for (let k = -1; k <= 1; k++) {
             const wx = x + w * k * 0.306
             const door = !level && !k
@@ -369,6 +386,7 @@ function settlement(town: boolean) {
     box(x, ridge + 0.01, z, 0.21, 0.22, d + 0.89, 0xf18348)
     box(x + w * 0.27, ridge - 0.37, z - 0.63, 0.62, 1.95, 0.68, wall)
     box(x + w * 0.27, ridge + 0.65, z - 0.63, 0.81, 0.2, 0.86, 0x96482e)
+    if (town) finishHouse(batch, x, z, w, d, y, levels, shutter)
     if (levels > 1 && x > 0) {
       const span = w * 0.86
       box(x, y + 3.02, doorZ + 0.58, span, 0.21, 1.36, 0xd8985c)
@@ -380,7 +398,7 @@ function settlement(town: boolean) {
         box(edge, y + 3.87, doorZ + 0.59, 0.094, 0.11, 1.18, shutter)
         beam([edge, y + 1.86, doorZ], [edge, y + 3, doorZ + 1.07], 0.097, 0x9f5935)
       }
-    } else if (levels > 1 || x === 18) {
+    } else if (levels > 1) {
       for (let i = 0; i < 11; i++) {
         const xx = x - w * 0.45 + i * w * 0.082
         const zz = z + d * 0.5
@@ -389,7 +407,7 @@ function settlement(town: boolean) {
           [xx + w * 0.083, y + 2.6, zz],
           [xx + w * 0.083, y + 2.16, zz + 1.15],
           [xx, y + 2.16, zz + 1.15],
-          i % 2 ? chalk : x === 18 ? red : shutter,
+          i % 2 ? chalk : shutter,
         )
       }
     }
@@ -446,6 +464,16 @@ function settlement(town: boolean) {
     house(18, 13.2, 5.2, 4.1, 1)
     house(8, 18.6, 5.6, 5.1, 1)
     house(-0.7, 22, 5.4, 4.4, 1)
+    lane(
+      [
+        [18, 20.2],
+        [15.35, 19.6],
+        [13.35, 16.1],
+        [14, 12.85],
+      ],
+      0.68,
+    )
+    occupied.push([18, 17.7, 2.6])
     // Postbox beside the quay, in the same red as the paper aeroplane.
     const post = ground(23.86, 7.68)
     ring(23.86, post - 0.14, 7.68, 0.4, 0.29, 0.33, iron)
@@ -470,35 +498,12 @@ function settlement(town: boolean) {
         box(x, 1.01, z, 0.25, 2.02, 0.25, 0x74513b)
         box(x, 1.9, z, 0.27, 0.14, 0.27, chalk)
       }
-    for (const k of [-1, 1]) {
-      const z = 6 + k * 1.48
-      beam([30.2, 1.85, z], [43.65, 1.85, z], 0.05, chalk)
-    }
     for (let i = 0; i < 3; i++) {
       box(32.5 + i * 0.87, 1.91, 5.23, 0.79, 0.93, 0.83, 0x9d633f)
       box(32.5 + i * 0.87, 2.35, 5.23, 0.84, 0.09, 0.86, 0xedbb72)
     }
-    // A row of linen on a sagging clothesline between the two houses.
-    for (const x of [4.45, 13.4]) box(x, ground(x, 18) + 1.3, 18, 0.12, 3.3, 0.12, 0x66422e)
-    const cord = (u: number): Point => [
-      4.45 + 8.95 * u,
-      ground(4.45, 18) + 2.8 - 1.79 * u - 0.68 * Math.sin(Math.PI * u),
-      18,
-    ]
-    for (let i = 0; i < 10; i++) {
-      const a = cord(i / 10),
-        b = cord((i + 1) / 10)
-      beam(a, b, 0.018, iron)
-      if (i % 4 === 0) continue
-      const height = i % 2 ? 0.93 : 1.32
-      quad(
-        a,
-        cord((i + 0.83) / 10),
-        [b[0] - 0.16, b[1] - height, 18.3],
-        [a[0], a[1] - height, 18.2],
-        i % 3 ? chalk : 0x70b8db,
-      )
-    }
+    bakery(batch, panes[0], ground)
+    quayDetails(batch, panes[0], ground)
     for (const x of [-10, 3.5]) beam([x, 4, 18], [x, 10.42, 18], 0.075, iron)
     const rope = (i: number): Point => [-10 + i * 0.75, 10.42 - 1.2 * Math.sin((i * Math.PI) / 18), 18]
     for (let i = 0; i < 18; i++) {
@@ -550,6 +555,10 @@ function settlement(town: boolean) {
     house(9, 5.8, 6, 5, 1)
     house(-8, 9, 5, 5, 1)
   }
+  const port = town ? harbour(ground) : undefined
+  if (port) group.add(port.group)
+  const laundry = town ? clothesline(batch, ground) : undefined
+  laundry?.items.forEach(({ mesh }) => group.add(mesh))
   for (let i = 0; i < 162; i++) {
     const a = rand() * tau,
       r = (0.18 + 0.77 * Math.sqrt(rand())) * radius
@@ -560,6 +569,7 @@ function settlement(town: boolean) {
     if (path.some(([a, b, w]) => Math.hypot(x - a, z - b) < w + 1.06)) continue
     // Keep the sea-facing slope open between the track and the two mills.
     if (!town && z > -2 && Math.abs(x) < 16 && (z > 2 || x > 0)) continue
+    if (town && ((x > 9 && z > 11.5) || (x > 19 && z > -1 && z < 13))) continue
     const tall = rand() < 0.24
     const h = tall ? 3.9 + rand() * 4.35 : 1.34 + rand() * 3.1
     if (r < radius * 0.87) shade(x + 0.44, z - 0.12, tall ? 1.27 : h * 0.58)
@@ -600,11 +610,14 @@ function settlement(town: boolean) {
   const field = meadow(radius, ground, occupied, path, town)
   group.add(field.mesh)
   const village = finish()
-  sunlight(village)
+  const lightStreet = sunlight(village, town)
   group.add(village, light)
   return {
     group,
-    update(t: number, lit: boolean, lamps = 0) {
+    update(t: number, lit: boolean, lamps: number, hour: number) {
+      lightStreet(lamps)
+      port?.update(t, hour, lamps)
+      if (laundry) laundry.update(t, hour, swell(group.position.x + 11, group.position.z + 12, t))
       field.update(t)
       if (town) {
         light.visible = lit || lamps > 0
@@ -630,9 +643,9 @@ export function createIslands() {
   return {
     town: town.group,
     mill: mill.group,
-    update(t: number, lit: boolean, lamps = 0) {
-      town.update(t, lit, lamps)
-      mill.update(t, lit, lamps)
+    update(t: number, lit: boolean, lamps = 0, hour = 12) {
+      town.update(t, lit, lamps, hour)
+      mill.update(t, lit, lamps, hour)
     },
   }
 }

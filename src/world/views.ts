@@ -3,7 +3,7 @@ import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import { Vector3, MathUtils } from 'three'
 import { archReef } from './waters.ts'
 import { whalePath } from './whales.ts'
-import { excursions } from './flight.ts'
+import { route, excursions } from './flight.ts'
 
 // eye, point of interest and vertical field of view (metres / degrees).
 export const views = [
@@ -42,12 +42,31 @@ export function vista(aspect: number) {
 }
 export const follow = { distance: 8.2, height: 2.32, fov: 57 }
 
+export const windView = views.length + 1
+export const townView = windView + 1
+export const quayView = townView + 1
+export const reefView = quayView + 1
+export const whaleView = reefView + 1
+export const shotNames = [
+  outlook,
+  ...views.map((v) => v.name),
+  '风车草坡',
+  '面包店前',
+  '归帆码头',
+  '回声石门',
+  '鲸息海峡',
+]
+export const destinations = [
+  { id: windView, key: 'wind', label: 'WINDMILL MEADOW', start: 'wind' },
+  { id: townView, key: 'town', label: 'THE BAKERY', start: 'town' },
+  { id: quayView, key: 'quay', label: 'HOMEWARD PIER', start: 'quay' },
+  { id: reefView, key: 'reef', label: 'ECHO ARCH', start: 'arch' },
+  { id: whaleView, key: 'whales', label: 'WHALE SOUND', start: 'ocean' },
+  { id: shotNames.length, key: 'islet', label: 'WIND CHIME ISLE', start: 'islet' },
+] as const
+
 // Stay in the adult whale's frame of reference. The long portrait lens
 // looks more along the spine to keep the tail and the calf in view.
-export const windView = views.length + 1
-export const reefView = views.length + 2
-export const whaleView = views.length + 3
-export const shotNames = [outlook, ...views.map((v) => v.name), '风车草坡', '回声石门', '鲸息海峡']
 const leader = new Vector3()
 export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
   const heading = whalePath(t, false, leader)
@@ -155,4 +174,18 @@ export function windFrame(t: number, aspect: number, eye: Vector3, target: Vecto
 }
 export function windPull(f: Flight) {
   return Math.min(1, f.current * 0.92 + f.momentum * 0.12 + 0.41 * Math.sin((Math.PI * f.wind) / 5.5))
+}
+
+export function townFrame(quay: boolean, t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const narrow = MathUtils.clamp((1.45 - aspect) / 0.99, 0, 1)
+  const a = Math.sin(0.09 * t)
+  const { x, z } = route[2]
+  if (quay) {
+    eye.set(x + 56 + narrow * 6, 6.3 + narrow * 1.6, z + 20 + a * 1.1)
+    target.set(x + 20, 6.42 - narrow * 4.7, z + 6.9)
+    return 53 + narrow * 11
+  }
+  eye.set(x + 17.7 + 0.48 * a + narrow * 1.7, 9.24 + narrow * 1.05, z + 28.4 + 1.7 * narrow)
+  target.set(x + 14.86 + 1.75 * narrow, 10.98 - narrow * 1.34, z + 13.3)
+  return 59 + narrow * 10
 }

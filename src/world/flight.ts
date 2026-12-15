@@ -97,9 +97,19 @@ export function enterFlight(f: Flight, skip = false) {
     f.heading += bearing(f, route[0])
   }
 }
-export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet' | 'wind') {
+export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet' | 'wind' | 'town' | 'quay') {
   enterFlight(f, true)
-  if (course === 'wind') Object.assign(f, windStart)
+  if (course === 'town' || course === 'quay') {
+    const pier = course === 'quay'
+    const x = route[2].x + (pier ? 42 : 20),
+      z = route[2].z + (pier ? 6 : 22)
+    Object.assign(f, {
+      x,
+      z,
+      y: Math.max(clearance(x, z) + 2.6, pier ? 9 : 22),
+      heading: Math.atan2(route[0].x - x, z - route[0].z),
+    })
+  } else if (course === 'wind') Object.assign(f, windStart)
   else if (course === 'arch') Object.assign(f, archPoint(57), { y: 12, heading: inbound })
   else if (course === 'islet') Object.assign(f, { x: islet.x + 10, y: 17, z: islet.z + 90, heading: 0 })
   else Object.assign(f, { x: excursions.ocean.x, y: 13, z: excursions.ocean.z + 78, heading: 0 })
@@ -107,7 +117,7 @@ export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet' | 'wind
   f.bank = 0
   f.clock = 8
   f.swimOffset = 10
-  if (course !== 'islet' && course !== 'wind') navigate(f, course)
+  if (course === 'arch' || course === 'ocean') navigate(f, course)
   f.archApproach = false
 }
 

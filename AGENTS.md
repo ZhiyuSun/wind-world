@@ -1,6 +1,6 @@
 # Wind World 协作约定
 
-- 开始前先读 `HANDOFF.md`，核对当前分支、`PROGRESS.md` 最新一节与本轮目标。涉及画面、声音或镜头时一并查看 `ART_DIRECTION.md`。
+- 开始前先读 `HANDOFF.md`，核对 `ROADMAP.md` 的第一章版本表、当前分支、`PROGRESS.md` 最新一节与本轮目标。涉及画面、声音或镜头时一并查看 `ART_DIRECTION.md`。
 - 保留浏览器直接体验的能力。视觉元素与音频优先使用项目原创素材，记录新引入资源的来源。
 - 视角参数放在 `src/world/views.ts`，渲染和输入分开。动画采用秒作为时间单位，避免逐帧分配大量对象。
 - 素材或构建方式变化时，检查 `scripts/standalone.mjs` 和独立 HTML 能否离线使用。

@@ -9,7 +9,8 @@ import {
 
 // Orthographic relief along the morning light, baked once from the static
 // triangles. Use local space so the reflection samples exactly the same shade.
-export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>) {
+export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStreet = false) {
+  const lamps = { value: 0 }
   const size = 768,
     span = 96,
     scale = size / span
@@ -48,6 +49,7 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>) {
   mesh.material.addEventListener('dispose', () => map.dispose())
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.relief = { value: map }
+    shader.uniforms.lamps = lamps
     shader.vertexShader =
       'varying vec3 town;\n' +
       shader.vertexShader.replace(
@@ -56,14 +58,27 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>) {
     town=position;`,
       )
     shader.fragmentShader =
-      'uniform sampler2D relief; varying vec3 town;\n' +
+      'uniform sampler2D relief; uniform float lamps; varying vec3 town;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
     vec2 proj = .5+(town.xz+vec2(.65,-.34)*town.y)/96.;
     float gap=texture2D(relief,proj).r*(255./8.)-town.y;
     float shade=smoothstep(.19,.64,gap);
-    diffuseColor.rgb *= mix(vec3(1.06,1.03,1.),vec3(.48,.60,.79),shade);`,
+    diffuseColor.rgb *= mix(vec3(1.06,1.03,1.),vec3(.48,.60,.79),shade);
+    if(lamps>.001){
+     vec3 a=town-vec3(18.,7.,16.);
+     vec2 pier=vec2(min(abs(town.x-35.58),abs(town.x-43.65)),town.z-(town.x>40.?7.48:4.52));
+     vec2 b=town.xz-vec2(14.78,14.98);
+     vec2 c=town.xz-vec2(21.5,7.15);
+     vec2 d=town.xz-vec2(25.,4.59);
+     vec2 e=town.xz-vec2(6.39,13.91);
+     float pool=exp(-.28*dot(a,a))+exp(-.46*dot(pier,pier))+exp(-.33*dot(b,b))+exp(-.34*dot(c,c))+exp(-.41*dot(d,d))+exp(-.4*dot(e,e));
+     diffuseColor.rgb+=lamps*pool*vec3(2.95,.69,.068)*(.17+diffuseColor.rgb);
+    }`,
       )
+  }
+  return (level: number) => {
+    lamps.value = litStreet ? level : 0
   }
 }

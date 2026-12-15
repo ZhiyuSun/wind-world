@@ -19,6 +19,9 @@ import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import {
   follow,
+  townFrame,
+  townView,
+  quayView,
   windFrame,
   windView,
   windPull,
@@ -109,15 +112,17 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     position.lerp(look.fromArray(frame.eye), ease)
     target.lerp(look.fromArray(frame.target), ease)
     camera.fov =
-      index === windView
-        ? windFrame(t, camera.aspect, position, target)
-        : index === isletView
-          ? isletFrame(t, camera.aspect, position, target)
-          : index === whaleView
-            ? whaleFrame(t, camera.aspect, position, target)
-            : index === reefView
-              ? reefFrame(t, camera.aspect, position, target)
-              : MathUtils.lerp(camera.fov, frame.fov, ease)
+      index === townView || index === quayView
+        ? townFrame(index === quayView, t, camera.aspect, position, target)
+        : index === windView
+          ? windFrame(t, camera.aspect, position, target)
+          : index === isletView
+            ? isletFrame(t, camera.aspect, position, target)
+            : index === whaleView
+              ? whaleFrame(t, camera.aspect, position, target)
+              : index === reefView
+                ? reefFrame(t, camera.aspect, position, target)
+                : MathUtils.lerp(camera.fov, frame.fov, ease)
     yaw = MathUtils.lerp(yaw, aimX, input)
     pitch = MathUtils.lerp(pitch, aimY, input)
     zoom = MathUtils.lerp(zoom, aimZoom, input)
@@ -188,7 +193,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     )
     fleet.update(t)
     flock.update(t, f, camera.position)
-    islands.update(t, lit, light.lamps)
+    islands.update(t, lit, light.lamps, light.hour)
     glider.update(f, t)
     for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false

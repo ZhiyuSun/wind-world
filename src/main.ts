@@ -2,7 +2,7 @@ import { timePanel } from './ui/time.ts'
 import { lighting } from './world/daylight.ts'
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
-import { windView, isletView, shotNames as regularShots, whaleView, reefView } from './world/views.ts'
+import { destinations, windView, isletView, shotNames as regularShots } from './world/views.ts'
 import {
   excursions,
   advanceFlight,
@@ -44,16 +44,7 @@ const time = timePanel(on, () => {
 const pausedNow = () => paused || postcard.open || journal.dialog.open
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
-  shot =
-    locationView === 'wind'
-      ? windView
-      : locationView === 'islet'
-        ? isletView
-        : locationView === 'whales'
-          ? whaleView
-          : locationView === 'reef'
-            ? reefView
-            : 0,
+  shot = destinations.find((view) => view.key === locationView)?.id ?? 0,
   elapsed = 0,
   last = 0,
   raf = 0,
@@ -338,15 +329,7 @@ function updateShot(delta: number) {
   get('launch').title = get('launchText').textContent + ' · Enter'
   get('chapterName').textContent = shot >= windView ? shots[shot] : '初晴海湾'
   get('chapterTag').textContent =
-    shot === windView
-      ? 'WINDMILL MEADOW'
-      : shot === isletView
-        ? 'WIND CHIME ISLE'
-        : shot === reefView
-          ? 'ECHO ARCH'
-          : shot === whaleView
-            ? 'WHALE SOUND'
-            : 'BAY OF FIRST LIGHT'
+    destinations.find((view) => view.id === shot)?.label ?? 'BAY OF FIRST LIGHT'
   get('steps').replaceChildren(
     ...shots.slice(0, count).map((_, i) => {
       const dash = document.createElement('i')
@@ -366,11 +349,8 @@ function hide() {
 function launch() {
   if (flying()) return
   pilot.clear()
-  if (shot >= windView)
-    launchNear(
-      flight,
-      shot === windView ? 'wind' : shot === isletView ? 'islet' : shot === reefView ? 'arch' : 'ocean',
-    )
+  const local = destinations.find((view) => view.id === shot)
+  if (local) launchNear(flight, local.start)
   else enterFlight(flight, motion.matches)
   flight.weatherOffset = elapsed - flight.clock
   paused = false
