@@ -1,3 +1,4 @@
+import { closingHour, closingTime } from './world/epilogue.ts'
 import { cinema } from './ui/summer.ts'
 import { preludeHour, preludeSeconds } from './world/prelude.ts'
 import { watchSequence } from './world/keeper.ts'
@@ -602,13 +603,32 @@ function startFilm() {
   film.start()
 }
 
+function startEnding() {
+  const page = letter && previousPage(letter)
+  if (!page || !essay.dialog.open || !bay || lost) return
+  essay.dialog.close()
+  clearControls()
+  notice('')
+  film.start(page, flying())
+}
+
 function finishFilm(exit: 'return' | 'fly' | 'complete' = 'return') {
   if (!film.active) return
+  const page = film.page
   film.stop(exit === 'complete')
   last = 0
   bay?.setHour(time.clock.hour)
   if (!lost) bay?.draw(elapsed, 0, flight, true)
-  if (exit === 'fly') launch()
+  if (page && exit === 'return' && !lost) {
+    essay.open(page, true)
+    get('ending').focus()
+  } else if (exit === 'fly' && page) {
+    if (!flying()) {
+      returnToPost()
+      launch()
+    } else if (paused) actions.pause()
+    else request()
+  } else if (exit === 'fly') launch()
   else {
     get('summer').blur()
     request()
@@ -620,8 +640,14 @@ function render(now: number) {
   if (film.active) {
     const t = film.frame(now)
     if (t >= preludeSeconds) return finishFilm('complete')
-    bay?.setHour(preludeHour(t, motion.matches))
-    bay?.draw(motion.matches ? 0 : t, 0, flight, true, t)
+    if (film.page) {
+      const take = closingTime(t, motion.matches)
+      bay?.setHour(closingHour(take))
+      bay?.draw(take, 0, flight, true, t, film.page.scene)
+    } else {
+      bay?.setHour(preludeHour(t, motion.matches))
+      bay?.draw(motion.matches ? 0 : t, 0, flight, true, t)
+    }
     if (film.running) request()
     return
   }
@@ -773,6 +799,7 @@ function photo() {
 }
 const actions: Record<string, () => void> = {
   summer: startFilm,
+  ending: startEnding,
   holdFilm: film.hold,
   muteFilm: film.mute,
   leaveFilm: () => finishFilm(),

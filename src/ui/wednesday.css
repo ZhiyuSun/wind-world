@@ -194,3 +194,26 @@
     padding-inline: 13px;
   }
 }
+#ending {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin: 2px auto 18px;
+  padding: 10px 16px;
+  border-radius: 30px;
+  background: #f8edce;
+  border: 1px solid #b6925c88;
+  color: #77432f;
+  font: 500 14px/1.4 system-ui;
+  letter-spacing: 0.045em;
+}
+#ending:hover {
+  background: #f4e0af;
+}
+#ending svg {
+  width: 19px;
+  stroke-width: 1.4;
+}
+#ending small {
+  font-variant-numeric: tabular-nums;
+}

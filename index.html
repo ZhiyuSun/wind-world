@@ -380,6 +380,10 @@
             <g id="drawingPair" transform="translate(120 28) rotate(5)"><path d="M0 0 35 14 13 13 5 17Z" fill="#fffefa"/><path d="M5 17 8 8 35 14M7 4l12 5" stroke="#729cb1"/></g>
             <path d="M214 44q5-5 10 0 3-5 8-4M103 21q4-3 7 0 3-4 7-4"/>
           </svg>
+          <button id="ending" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4Z" fill="currentColor"/></svg>
+            有声尾声 · 下个星期三 <small>00:24</small>
+          </button>
           <div class="essayActions">
             <button id="turnPage">翻到背面</button>
             <button id="paperFlight" hidden>折好，去海边飞</button>
@@ -390,6 +394,10 @@
       <section id="cinema" aria-label="把星期三折成飞机 · 有声序章" hidden>
         <div id="summerTitle"><small>风 栖 之 境　／　序 章</small><h2>把星期三折成飞机</h2></div>
         <p id="dedication">献给那些曾经热爱生活，<br />后来有些疲惫，<br />却依然期待重新出发的人。</p>
+        <div id="lastPage" hidden>
+          <div id="echo"><small>作文背面　／　我的回信</small><p dir="auto" id="echoLine"></p></div>
+          <div id="afterSchool"><p id="promise"></p><small>初晴海湾　／　第一章　完</small></div>
+        </div>
         <div class="filmBar">
           <button id="holdFilm" aria-label="暂停序章" title="暂停或继续 · 空格">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M8 5v14m8-14v14" stroke-width="3"/><path class="on" d="M7 5l11 7-11 7Z"/></svg>
@@ -398,7 +406,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="on" d="M16 9l6 6m0-6-6 6"/><path class="off" d="M16 9q3 3 0 6m3-10q6 7 0 14"/></svg>
           </button>
           <button id="leaveFilm" title="回海风邮局 · Esc">退出</button>
-          <button id="flyNow" title="立即起飞 · Enter">乘风起飞 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+          <button id="flyNow" title="立即起飞 · Enter"><span id="flyLabel">乘风起飞</span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
         </div>
         <div id="filmProgress"></div>
       </section>

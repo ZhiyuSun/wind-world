@@ -23,16 +23,17 @@ export function exerciseBook() {
     get('essayTitle').textContent = back ? '星期三的下午' : '长大以后'
     get('turnPage').textContent = back ? '翻回正面' : '翻到背面'
     get('paperFlight').hidden = !back
+    get('ending').hidden = !back
     dialog.scrollTop = 0
   }
   return {
     dialog,
-    open(page: Essay) {
+    open(page: Essay, back = false) {
       extra.hidden = page.scene !== 'wave'
       get('ownLine').textContent = page.line
       get('childLine').textContent = postscript(page)
       get('drawingPair').style.display = ['pair', 'wave'].includes(page.scene) ? '' : 'none'
-      show(false)
+      show(back)
       dialog.showModal()
       dialog.scrollTop = 0
     },

@@ -1,3 +1,6 @@
+import { paperPath } from './epilogue.ts'
+import { shotSeconds } from './prelude.ts'
+import type { Essay } from './wednesday.ts'
 import { keeperWindow, seesKeeper, sill } from './keeper.ts'
 import { keepsakes } from './keepsakes.ts'
 import { meetsBoat, seesSeat, type LetterPlace } from './unsent.ts'
@@ -26,6 +29,7 @@ import { createGlider } from './glider.ts'
 import {
   follow,
   summerFrame,
+  closingFrame,
   photoArc,
   catFrame,
   companionFrame,
@@ -55,7 +59,7 @@ import {
   reefView,
   reefFrame,
 } from './views.ts'
-import { clearance, launch, type Flight } from './flight.ts'
+import { clearance, launch, createFlight, type Flight } from './flight.ts'
 
 export function createBay(
   canvas: HTMLCanvasElement,
@@ -75,6 +79,8 @@ export function createBay(
   const islands = createIslands(),
     glider = createGlider()
   const keeper = keeperWindow()
+  const filmPilot = createFlight()
+  let savedLens: { fov: number; zoom: number } | undefined
   islands.town.add(keeper.group)
   let byWindow = false,
     arrivedAt = 0,
@@ -226,9 +232,28 @@ export function createBay(
     camera.fov = MathUtils.lerp(start.fov, fov, u)
   }
 
-  function draw(t: number, dt: number, f: Flight, snap = false, prelude = -1) {
-    if (prelude >= 0) {
-      camera.fov = summerFrame(prelude, camera.aspect, camera.position, look, motion.matches)
+  function draw(
+    t: number,
+    dt: number,
+    f: Flight,
+    snap = false,
+    screenTime = -1,
+    ending?: Essay['scene'],
+  ) {
+    if (screenTime >= 0) savedLens ??= { fov: camera.fov, zoom: camera.zoom }
+    else if (savedLens) {
+      camera.fov = savedLens.fov
+      camera.zoom = savedLens.zoom
+      savedLens = undefined
+    }
+    if (ending) {
+      f = filmPilot
+      paperPath(f, t, ending)
+      camera.fov = closingFrame(t, camera.aspect, camera.position, look, f)
+      camera.zoom = 1
+      camera.lookAt(look)
+    } else if (screenTime >= 0) {
+      camera.fov = summerFrame(screenTime, camera.aspect, camera.position, look, motion.matches)
       camera.zoom = 1
       camera.lookAt(look)
     } else if (rig.active) rig.apply(dt)
@@ -272,7 +297,7 @@ export function createBay(
     wind.update(f)
     for (const stream of streams) stream.update(t, camera.position, light.night)
     flock.group.visible = true
-    glider.group.visible = f.mode !== 'ready' || index === 0
+    glider.group.visible = ending ? t >= shotSeconds : f.mode !== 'ready' || index === 0
     renderer.setRenderTarget(null)
     renderer.clear()
     renderer.render(sea.scene, camera)

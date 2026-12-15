@@ -28,7 +28,8 @@
 | `src/world/sea.ts`、`water.frag` | 绘景纹理、可重复噪声、反射纹理与水面着色 |
 | `src/world/sailing.ts` | 共享几何体的船、旗帜动画、海鸟与飞行轨迹 |
 | `src/world/prelude.ts`、`src/ui/summer.ts` | 独立序章时钟、可见性、播放控制与字幕。主循环优先绘制序章，暂停飞行、昼夜和手记更新。四个镜头由 `views.ts` 的 `summerFrame` 控制 |
-| `src/audio/summer.ts` | 首次点播合成并缓存 24 kHz 双声道主题，按序章秒数续播。退出后恢复环境声开关 |
+| `src/world/epilogue.ts` | 从作文的旅途记录选择约定与伴飞，按秒采样独立的纸飞机轨迹。由 `closingFrame` 负责三个机位，减少动态效果时每镜固定一个时刻 |
+| `src/audio/summer.ts` | 首次点播分别合成并缓存 24 kHz 双声道主题与尾声变奏，按序章秒数续播。退出后恢复环境声开关 |
 | `src/audio/surf.ts` | 首次启用声音时创建音频图，按可见性淡入淡出 |
 | `scripts/standalone.mjs` | 检查构建产物，保留 Three.js 声明，内联为离线 HTML |
 

@@ -193,3 +193,83 @@
     bottom: 15%;
   }
 }
+#lastPage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font:
+    500 clamp(18px, 2vw, 32px)/1.75 'Kaiti SC',
+    'STKaiti',
+    'KaiTi',
+    'Songti SC',
+    serif;
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 2px 6px #041a31da,
+    0 2px 15px #041a31c9;
+}
+#lastPage small {
+  display: block;
+  margin: 12px 0;
+  font: 500 clamp(11px, 1vw, 16px)/1.5 system-ui;
+  letter-spacing: 0.22em;
+  color: #ffedc8;
+}
+#echo,
+#afterSchool {
+  position: absolute;
+  isolation: isolate;
+}
+#echo {
+  width: 39%;
+  top: 50%;
+  left: 7%;
+  transform: translateY(-50%);
+}
+#echoLine {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#echo::before,
+#afterSchool::before {
+  content: '';
+  position: absolute;
+  inset: -90px -22%;
+  background: radial-gradient(ellipse, #051a34a8, #0929427d 40%, transparent 72%);
+  z-index: -1;
+}
+#afterSchool {
+  width: 90%;
+  left: 5%;
+  top: 12%;
+  text-align: center;
+}
+@media (max-aspect-ratio: 6/5) {
+  #echo {
+    top: auto;
+    bottom: max(82px, 15%);
+    left: 8%;
+    width: 84%;
+    transform: none;
+    text-align: center;
+    font-size: clamp(14px, min(4.4vw, 2.5vh), 23px);
+  }
+  #afterSchool {
+    top: 11%;
+    font-size: clamp(16px, 4vw, 24px);
+    text-wrap: balance;
+  }
+}
+@media (max-height: 485px) and (min-aspect-ratio: 6/5) {
+  #echo {
+    font-size: clamp(13px, 3.8vh, 17px);
+    line-height: 1.45;
+    top: 42%;
+  }
+  #afterSchool {
+    top: 5%;
+  }
+  #lastPage small {
+    margin: 6px 0;
+  }
+}

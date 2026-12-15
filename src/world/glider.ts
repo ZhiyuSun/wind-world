@@ -219,7 +219,8 @@ export function createGlider() {
       white.rotation.set(c.pitch, -c.heading, c.bank, 'YXZ')
       white.updateMatrixWorld()
       for (const trail of wisps) {
-        trail.update(c.age, white, 0)
+        trail.mesh.visible = !idle
+        if (!idle) trail.update(c.age, white, 0)
         trail.mesh.material.opacity *= fade * 0.7
       }
     },

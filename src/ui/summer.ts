@@ -1,3 +1,5 @@
+import { closingLine, departure } from '../world/epilogue.ts'
+import type { Essay } from '../world/wednesday.ts'
 import { preludeClock, preludeSeconds, shotSeconds } from '../world/prelude.ts'
 import './summer.css'
 
@@ -9,7 +11,7 @@ const fade = (x: number) => {
 }
 
 export function cinema(
-  mix: (seconds: number, playing: boolean, audible: boolean) => void,
+  mix: (seconds: number, playing: boolean, audible: boolean, ending: boolean) => void,
   request: () => void,
 ) {
   const overlay = get('cinema'),
@@ -21,6 +23,10 @@ export function cinema(
     mute = get('muteFilm'),
     progress = get('filmProgress')
   const clock = preludeClock()
+  const echo = get('echo'),
+    after = get('afterSchool')
+  let page: Essay | undefined
+  let label = '序章'
   let paused = false,
     muted = false
   function sync(initial = false) {
@@ -30,17 +36,17 @@ export function cinema(
     if (initial) clock.reset(now)
     clock.set(now, run)
     try {
-      mix(clock.time(now), run, !muted && run)
+      mix(clock.time(now), run, !muted && run, !!page)
     } catch {
       muted = true
-      mix(clock.time(now), false, false)
+      mix(clock.time(now), false, false, !!page)
     }
     // Preparing the first audio buffer can take a fraction of a beat.
     if (run && initial) clock.reset(performance.now())
     hold.setAttribute('aria-pressed', String(paused))
-    hold.setAttribute('aria-label', paused ? '继续序章' : '暂停序章')
+    hold.setAttribute('aria-label', (paused ? '继续' : '暂停') + label)
     mute.setAttribute('aria-pressed', String(muted))
-    mute.setAttribute('aria-label', muted ? '打开序章声音' : '静音')
+    mute.setAttribute('aria-label', muted ? '打开' + label + '声音' : '静音')
     request()
   }
   return {
@@ -51,7 +57,24 @@ export function cinema(
       return clock.running
     },
     sync,
-    start() {
+    get page() {
+      return page
+    },
+    start(essay?: Essay, airborne = false) {
+      page = essay
+      label = page ? '尾声' : '序章'
+      title.hidden = dedication.hidden = !!page
+      get('lastPage').hidden = !page
+      get('echoLine').textContent = page?.line ?? ''
+      get('promise').textContent = page ? closingLine(page.scene) : ''
+      get('leaveFilm').title = page ? '回到作文背面 · Esc' : '回海风邮局 · Esc'
+      get('leaveFilm').textContent = page ? '回作文' : '退出'
+      get('flyLabel').textContent = airborne ? '继续飞行' : '乘风起飞'
+      get('flyNow').title = airborne ? '继续飞行 · Enter' : '立即起飞 · Enter'
+      overlay.setAttribute(
+        'aria-label',
+        page ? '下个星期三 · 有声尾声' : '把星期三折成飞机 · 有声序章',
+      )
       paused = muted = false
       overlay.hidden = false
       world.classList.add('showing')
@@ -74,17 +97,27 @@ export function cinema(
         matte.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' })
       overlay.hidden = true
       world.classList.remove('showing')
-      mix(-1, false, false)
+      mix(-1, false, false, !!page)
+      page = undefined
+      get('echoLine').textContent = ''
     },
     frame(now: number) {
       const t = clock.time(now)
-      const cut = Math.abs(t - Math.round(t / shotSeconds) * shotSeconds)
+      const cut =
+        page && t > departure
+          ? t - departure
+          : Math.abs(t - Math.round(t / shotSeconds) * shotSeconds)
       const end = preludeSeconds - t
       matte.style.opacity = String(
         Math.max(1 - fade(t / 0.94), 1 - fade(cut / 0.28), 1 - fade(end / 0.58)),
       )
-      title.style.opacity = String(fade((t - 0.82) / 0.87) * fade((5.85 - t) / 0.84))
-      dedication.style.opacity = String(fade((t - 19.18) / 1.07) * fade((end - 0.35) / 0.96))
+      if (page) {
+        echo.style.opacity = String(fade((t - 0.48) / 0.74) * fade((5.94 - t) / 0.54))
+        after.style.opacity = String(fade((t - 17.98) / 1.08) * fade((end - 0.37) / 0.86))
+      } else {
+        title.style.opacity = String(fade((t - 0.82) / 0.87) * fade((5.85 - t) / 0.84))
+        dedication.style.opacity = String(fade((t - 19.18) / 1.07) * fade((end - 0.35) / 0.96))
+      }
       progress.style.transform = 'scaleX(' + t / preludeSeconds + ')'
       return t
     },

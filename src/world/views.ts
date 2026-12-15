@@ -1,4 +1,5 @@
-import { shotAt, shotTime } from './prelude.ts'
+import { departure } from './epilogue.ts'
+import { shotAt, shotTime, shotSeconds } from './prelude.ts'
 import { azimuth, sill } from './keeper.ts'
 import { pierBell } from './pier.ts'
 import { hullX, hullZ, passage, returnHour } from './homeward.ts'
@@ -429,3 +430,53 @@ export function summerFrame(
   }
 }
 const summerFocus = new Vector3(launch.x - 0.08, launch.y + 0.07, launch.z - 0.02)
+
+// Start by the keeper's lamp, find the two blue cells on the wing, then
+// follow the outgoing flight until the camera falls behind over open water.
+export function closingFrame(t: number, aspect: number, eye: Vector3, target: Vector3, f: Flight) {
+  const narrow = MathUtils.clamp((1.42 - aspect) / 0.96, 0, 1)
+  if (t < shotSeconds) {
+    const u = t / shotSeconds
+    const a = azimuth - 0.21 + 0.4 * u
+    const distance = 4 + 2.5 * narrow + u * u * 6
+    const offset = (aspect > 1.2 ? 1 : 0) * distance * 0.27
+    eye.set(
+      sill.x + Math.sin(a) * distance,
+      sill.y + 0.45 + u * 1.08,
+      sill.z + Math.cos(a) * distance,
+    )
+    target.set(
+      sill.x - Math.cos(a) * offset,
+      sill.y - distance * (aspect > 1.2 ? 0.07 : 0.17),
+      sill.z + Math.sin(a) * offset,
+    )
+    return 42 + 10 * narrow
+  }
+  if (t < departure) {
+    const u = (t - shotSeconds) / shotSeconds
+    const widen = MathUtils.smootherstep(u, 0, 1)
+    const a = -0.42 + 0.51 * u
+    const distance = 0.96 + 0.64 * narrow + (3.45 + 2.7 * narrow) * widen
+    const weight = 1 - 0.92 * widen
+    target.set(
+      f.x - 1.22 * weight,
+      f.y + 0.17 * Math.sin(t * 1.07) + 0.24 * weight,
+      f.z + 0.45 * weight,
+    )
+    eye.set(
+      target.x + distance * Math.sin(a),
+      target.y + distance * (1.35 - 0.93 * widen),
+      target.z + distance * Math.cos(a),
+    )
+    return 45 + 10 * narrow
+  }
+  const s = t - departure
+  const side = f.companion.phase === 'beside' ? 1.95 : 0
+  const hold = MathUtils.smootherstep(s, 3.5, 10)
+  const back = 7.5 + 4.8 * side * narrow + 3 * narrow + 0.36 * s + 0.74 * Math.max(0, s - 4) ** 2
+  const yaw = 0.32 * Math.cos(0.42 * s) * (1 - hold) - 0.12 * hold
+  const rise = 3.7 - 2.35 * MathUtils.smoothstep(s, 0, 6)
+  eye.set(f.x + side + back * Math.sin(yaw), f.y + rise, f.z + back * Math.cos(yaw))
+  target.set(f.x + side, f.y + back * (0.11 - 0.055 * hold), f.z - 0.6)
+  return 44 + 10 * narrow - 5 * hold
+}

@@ -81,12 +81,67 @@ const song = [
   ],
   [[0, 67, 5]],
 ]
+// The reply starts a register lower, leaving the first bar almost empty.
+// The high voice answers the old D–G–A–B phrase as the planes draw away.
+const reprise = [
+  [[3, 50, 2.5]],
+  [
+    [0, 55, 1.5],
+    [2, 57, 1],
+    [3, 59, 3],
+  ],
+  [
+    [0, 62, 4],
+    [5, 59, 1],
+  ],
+  [
+    [0, 57, 2],
+    [3, 54, 2],
+    [5, 57, 1],
+  ],
+  [
+    [0, 55, 3],
+    [3, 64, 2],
+    [5, 62, 1],
+  ],
+  [
+    [0, 60, 2],
+    [2, 57, 1],
+    [3, 62, 3],
+  ],
+  [
+    [0, 67, 3],
+    [3, 69, 1],
+    [4, 71, 2],
+  ],
+  [
+    [0, 74, 3],
+    [3, 71, 2],
+    [5, 69, 1],
+  ],
+  [
+    [0, 67, 2],
+    [2, 64, 1],
+    [3, 62, 3],
+  ],
+  [
+    [0, 64, 3],
+    [3, 67, 3],
+  ],
+  [
+    [0, 62, 2],
+    [2, 67, 1],
+    [3, 69, 1],
+    [4, 71, 2],
+  ],
+  [[0, 67, 4]],
+]
 export const scoreRate = 24000
 const tau = 2 * Math.PI
 
 // Render once, independently of the frame rate. Each voice has its own
 // decay and stereo position. No samples, network requests or audio worklets.
-export function renderSummer() {
+export function renderSummer(ending = false) {
   const count = scoreRate * preludeSeconds
   const left = new Float32Array(count),
     right = new Float32Array(count)
@@ -147,6 +202,25 @@ export function renderSummer() {
   }
   for (const [i, chord] of harmony.entries()) {
     const base = i * barSeconds
+    if (ending) {
+      const notes = reprise[i]
+      const swell = i < 6 ? 0.56 : i < 9 ? 1 : 0.67
+      if (i > 0) {
+        voice(base, chord[0], 1.85, 0.117 * swell, -0.3, 'key')
+        voice(base + beat, chord[1], 1.5, 0.077 * swell, -0.16, 'key')
+        voice(base + beat * 3, chord[3], 1.19, 0.058 * swell, 0.26, 'key')
+      }
+      if (i >= 3 && i < 10) {
+        voice(base, chord[1], 2, 0.074 * swell, -0.35, 'bow')
+        voice(base + 0.055, chord[2], 1.94, 0.062 * swell, 0.42, 'bow')
+      }
+      for (const [offset, key, length] of notes) {
+        const at = base + offset * beat + 0.016
+        voice(at, key, length * beat, i < 6 ? 0.145 : 0.169, 0.07, 'key')
+        if (i >= 6 && i <= 8) voice(at + 0.035, key + 12, length * beat * 0.86, 0.061, 0.36, 'air')
+      }
+      continue
+    }
     const level = i === 11 ? 0.66 : 1
     const order = i === 11 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 2]
     for (const [j, k] of order.entries()) {
@@ -192,7 +266,7 @@ export function renderSummer() {
 }
 
 export function summerPlayer(ctx: AudioContext, master: GainNode) {
-  let buffer: AudioBuffer | undefined
+  const buffers = new Map<boolean, AudioBuffer>()
   let current: { source: AudioBufferSourceNode; gain: GainNode } | undefined
   function stop() {
     if (!current) return
@@ -203,13 +277,15 @@ export function summerPlayer(ctx: AudioContext, master: GainNode) {
     source.stop(now + 0.14)
     current = undefined
   }
-  function play(at: number) {
+  function play(at: number, ending = false) {
     stop()
     if (at >= preludeSeconds) return
+    let buffer = buffers.get(ending)
     if (!buffer) {
-      const channels = renderSummer()
+      const channels = renderSummer(ending)
       buffer = ctx.createBuffer(2, channels[0].length, scoreRate)
       channels.forEach((data, i) => buffer!.copyToChannel(data, i))
+      buffers.set(ending, buffer)
     }
     const source = ctx.createBufferSource(),
       gain = ctx.createGain()

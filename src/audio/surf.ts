@@ -92,13 +92,13 @@ export function createSound() {
   return {
     // A user explicitly requests sound for this screening. Restore the
     // original ambient mix when control returns to the pilot.
-    film(offset: number, playing: boolean, audible: boolean) {
+    film(offset: number, playing: boolean, audible: boolean, ending = false) {
       screening = offset >= 0
       audibleFilm = audible
       if (screening && audible) surf ??= buildSurf()
       if (!surf) return
       if (screening) surf.evening(0)
-      if (screening && playing && audible) surf.summer.play(offset)
+      if (screening && playing && audible) surf.summer.play(offset, ending)
       else surf.summer.stop()
       void sync().catch(() => {})
     },
