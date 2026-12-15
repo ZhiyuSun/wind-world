@@ -1,3 +1,4 @@
+import { passage, hullX, hullZ, hullYaw, wakeStrength } from './homeward.ts'
 import { columns, spanX, spanZ, east, south } from './breeze.ts'
 import {
   Camera,
@@ -52,6 +53,8 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
       uCoast: { value: coast.texture },
       uDepth: { value: coast.depthTexture },
       uTime: { value: 0 },
+      uCutter: { value: new Vector4() },
+      uWake: { value: 0 },
       uAir: { value: columns.map((c) => new Vector4(c.x, c.z, c.radius, c.strength)) },
       uBreeze: { value: new Vector4(east, south, spanX, spanZ) },
       uLight: { value: new Vector4() },
@@ -76,6 +79,10 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
     coast,
     update(time: number, view: Camera, light: Lighting) {
       view.updateMatrixWorld()
+      const d = passage(light.hour)
+      const yaw = hullYaw(light.hour, d)
+      material.uniforms.uCutter.value.set(hullX(d), hullZ(d), Math.cos(yaw), -Math.sin(yaw))
+      material.uniforms.uWake.value = wakeStrength(light.hour)
       material.uniforms.uTime.value = time
       material.uniforms.uLight.value.set(light.gold, light.night, light.evening ? 1 : 0, light.lamps)
       material.uniforms.uOrbit.value.set(light.sunAz, light.sunY, light.moonAz, light.moonY)

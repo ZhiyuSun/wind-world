@@ -115,7 +115,7 @@ export function createGlider() {
       // The chase silhouette reads at open-sea distances. Ease down to a
       // paper-sized wingspan as the scenery comes within arm's reach.
       const range = Math.hypot(f.x - bench.x, f.y - 6, f.z - bench.z)
-      const near = Math.max(f.benchMix, Math.min(1, Math.max(0, (11 - range) / 6)))
+      const near = Math.max(f.returnMix * 0.54, f.benchMix, Math.min(1, Math.max(0, (11 - range) / 6)))
       plane.scale.setScalar((1 - 0.28 * Math.min(1, f.clock / 3)) * (1 - 0.81 * near))
       plane.position.set(f.x, f.y + wave * Math.sin(t * 1.07), f.z)
       plane.rotation.set(

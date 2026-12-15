@@ -79,6 +79,12 @@ export function timePanel(signal: AbortSignal, repaint: () => void) {
   sync()
   return {
     clock,
+    set(hour: number, running: boolean) {
+      if (clock.running !== running) lastMinute = -1
+      clock.hour = hour
+      clock.running = running
+      sync()
+    },
     tick(dt: number) {
       tickClock(clock, dt)
       sync()

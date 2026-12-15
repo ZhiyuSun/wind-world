@@ -22,6 +22,7 @@ import {
   follow,
   photoArc,
   catFrame,
+  returnFrame,
   benchFrame,
   catView,
   townFrame,
@@ -168,13 +169,14 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     chase.y = Math.max(chase.y, clearance(chase.x, chase.z, f.passage) + 1.4)
     breachFrame(f.breach, f.clock + f.swimOffset, camera.aspect, chase, focus)
     const start = vista(camera.aspect)
-    const fov = benchFrame(
+    let fov = benchFrame(
       f,
       camera.aspect,
       chase,
       focus,
       follow.fov + Math.min(16, Math.max(0, f.speed - 7) * 1.29) + narrow * 7 + 5.2 * pull,
     )
+    if (f.returnMix) fov = returnFrame(f, camera.aspect, chase, focus, fov)
     camera.position.lerpVectors(look.fromArray(start.eye), chase, u)
     // Keep looking close to the aircraft even during the first camera move.
     const ratio = (start.eye[2] - f.z) / (start.eye[2] - start.target[2])
@@ -239,6 +241,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     rig,
     framePhoto(f: Flight) {
       if (f.mode === 'ready') rig.begin(target, photoArc(index))
+      else if (f.returnMix > 0.9) rig.begin(focus, photoArc(quayView))
       else if (f.benchMix > 0.9) rig.begin(focus, photoArc(catView))
       else rig.begin(new Vector3(f.x, f.y, f.z))
     },

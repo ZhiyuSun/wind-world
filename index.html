@@ -100,14 +100,20 @@
         <div class="chapter" id="chapter">
           <span lang="en"><i></i><b id="chapterTag">BAY OF FIRST LIGHT</b></span>
           <h1 id="chapterName">初晴海湾</h1>
-          <button id="launch" title="乘风起飞 · Enter" disabled>
-            <svg viewBox="0 0 24 24">
-              <path d="M2 9 22 3l-8 18-3-8z" fill="#ef5e40" stroke="none" />
-              <path d="M11 13 22 3l-9 12" stroke="#fff1cd" stroke-width="1.15" />
-            </svg>
-            <b id="launchText">乘风起飞</b>
-            <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
-          </button>
+          <div class="departures">
+            <button id="launch" title="乘风起飞 · Enter" disabled>
+              <svg viewBox="0 0 24 24">
+                <path d="M2 9 22 3l-8 18-3-8z" fill="#ef5e40" stroke="none" />
+                <path d="M11 13 22 3l-9 12" stroke="#fff1cd" stroke-width="1.15" />
+              </svg>
+              <b id="launchText">乘风起飞</b>
+              <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+            </button>
+            <button id="homeward" title="17:04 随渔船回港 · V" hidden>
+              <svg viewBox="0 0 24 24"><path d="M3 12l9-3 9 3-3 6M6 18l-3-6m4-2V6h10v4m-5-4V3m0 6v7M2 20q2 2 5 0t5 0 5 0 5 0"/></svg>
+              伴船归港 <small>17:04</small>
+            </button>
+          </div>
         </div>
 
         <div id="flight" hidden>

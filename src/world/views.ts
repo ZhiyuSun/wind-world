@@ -1,3 +1,4 @@
+import { hullX, hullZ, passage, returnHour } from './homeward.ts'
 import { seat, bench, passOffset } from './bench.ts'
 import type { Flight } from './flight.ts'
 import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
@@ -234,4 +235,26 @@ export function benchFrame(f: Flight, aspect: number, eye: Vector3, target: Vect
   target.y = MathUtils.lerp(target.y, 5.24 - 0.14 * narrow + Math.max(0, f.y - 6.1) * 0.42, mix)
   target.z = MathUtils.lerp(target.z, bench.z + 0.49 * along, mix)
   return MathUtils.lerp(fov, 42 + 12 * narrow + 12 * distant, mix)
+}
+
+// A low look over the wake opens towards the village as the cutter turns.
+// Blend back into the chase camera on departure or early takeover.
+export function returnFrame(f: Flight, aspect: number, eye: Vector3, target: Vector3, fov: number) {
+  const t = f.returnTime
+  const d = passage(returnHour(t))
+  const narrow = MathUtils.clamp((1.35 - aspect) / 0.9, 0, 1)
+  const turn = MathUtils.smoothstep(t, 1, 11)
+  const mix = f.returnMix
+  const x = hullX(d) - f.x
+  const z = hullZ(d) - f.z
+  const angle = 0.86 - 0.26 * turn + 0.21 * Math.sin(turn * Math.PI)
+  const spread = narrow * (1 - turn)
+  const radius = 15.4 + narrow * 7.2 + 2 * spread
+  eye.x += (f.x + x + Math.sin(angle) * radius - eye.x) * mix
+  eye.y += (f.y + 3.55 + 1.7 * narrow - eye.y) * mix
+  eye.z += (f.z + z + Math.cos(angle) * radius - eye.z) * mix
+  target.x += (f.x + x * (0.66 - 0.1 * narrow) - target.x) * mix
+  target.y += (2.65 + 1.73 * turn - target.y) * mix
+  target.z += (f.z + z * (0.74 - 0.22 * spread) - target.z) * mix
+  return MathUtils.lerp(fov, 51 + 9 * narrow, mix)
 }

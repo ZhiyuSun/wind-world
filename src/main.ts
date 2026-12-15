@@ -1,9 +1,17 @@
+import { releaseReturn, returnHour, startReturn } from './world/homeward.ts'
 import { nearBench, requestPass, releasePass } from './world/bench.ts'
 import { timePanel } from './ui/time.ts'
-import { lighting } from './world/daylight.ts'
+import { lighting, type Clock } from './world/daylight.ts'
 import './ui/style.css'
 import { createBay } from './world/bay.ts'
-import { destinations, catView, windView, isletView, shotNames as regularShots } from './world/views.ts'
+import {
+  destinations,
+  catView,
+  quayView,
+  windView,
+  isletView,
+  shotNames as regularShots,
+} from './world/views.ts'
 import {
   excursions,
   advanceFlight,
@@ -38,7 +46,13 @@ const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const journal = journalUI(canvas, on)
 const shots = [...regularShots, excursions.islet.name]
+let previousTime: Clock | undefined
 const time = timePanel(on, () => {
+  previousTime = undefined
+  if (flight.returning) {
+    releaseReturn(flight)
+    refreshFlight()
+  }
   bay?.setHour(time.clock.hour)
   request()
 })
@@ -160,12 +174,23 @@ function refreshFlight() {
   get('flight').hidden = !active
   get('back').hidden = !active
   get('slow').hidden = !active
-  get('bench').hidden = !nearBench(flight) || !!flight.benchRun
-  get('courses').hidden = !!flight.benchRun
-  guide.hidden = !active || (!destination(flight) && !flight.benchRun)
+  const localRun = !!flight.benchRun || flight.returning
+  get('bench').hidden = !nearBench(flight) || localRun
+  get('courses').hidden = localRun
+  guide.hidden = !active || (!destination(flight) && !localRun)
   describeCanvas()
   handoff.classList.remove('show')
   if (!active) return
+  if (flight.returning) {
+    get('progress').textContent = '归帆码头　·　黄昏'
+    get('place').textContent = '伴船归港'
+    range.hidden = true
+    compass.toggleAttribute('hidden', true)
+    hint.textContent = '沿着尾浪飞，转向即可接管'
+    guide.textContent = '接管飞行'
+    button('guide', true, '接管飞行', 'G')
+    return
+  }
   if (flight.benchRun) {
     const approaching = flight.benchRun === 'approach'
     get('progress').textContent = approaching ? '沿海绕行' : '面包店前　·　低飞'
@@ -215,7 +240,8 @@ function refreshFlight() {
   else if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
   else if (flight.passage) hint.textContent = '沿着风的方向，穿过石门'
   else if (overIsland)
-    hint.textContent = flight.ringing < 0 ? '拉高一点，试着和黄风筝并肩飞' : '风铃还在响。去手记看看吧'
+    hint.textContent =
+      flight.ringing < 0 ? '拉高一点，试着和黄风筝并肩飞' : '风铃还在响。去手记看看吧'
   else if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
   else if (flight.mode === 'guide') hint.textContent = '正在领航，拖动或按方向键随时接管'
   else if (flight.metGulls && flight.escort > 0) hint.textContent = '海鸥正在陪你飞'
@@ -265,9 +291,11 @@ function tick(dt: number) {
     nearIsland,
     rising,
   } = flight
-  const benchRun = flight.benchRun,
+  const returning = flight.returning,
+    benchRun = flight.benchRun,
     near = nearBench(flight)
   advanceFlight(flight, dt, pilot.turn(), pilot.lift(), pilot.slow())
+  if (returning) time.set(returnHour(flight.returnTime), true)
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
     benchRun !== flight.benchRun ||
@@ -354,9 +382,9 @@ function render(now: number) {
   const advancing = !pausedNow()
   if (advancing) {
     elapsed += dt
-    time.tick(dt)
-    sound.evening(time.clock.hour)
+    if (!flight.returning) time.tick(dt)
     if (flying()) tick(dt)
+    sound.evening(time.clock.hour)
   }
   if (flying() && !pausedNow())
     sound.wind(flight.speed, flight.current + Math.sin((Math.PI * flight.wind) / 5.5))
@@ -377,8 +405,10 @@ function move() {
 }
 function updateShot(delta: number) {
   if (bay?.rig.active) actions.pause()
-  const count = journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
+  const count =
+    journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
   shot = (shot + delta + count) % count
+  get('homeward').hidden = shot !== quayView
   get('shot').textContent = shots[shot]
   get('launchText').textContent =
     shot === catView ? '掠过长椅' : shot >= windView ? '从这里起飞' : '乘风起飞'
@@ -402,12 +432,18 @@ function hide() {
   if (world.classList.contains('quiet')) notice('轻点画面或按 H 恢复界面')
   else notice('')
 }
-function launch() {
+function launch(withBoat = false) {
   if (flying()) return
   clearControls()
   const local = destinations.find((view) => view.id === shot)
   if (local) launchNear(flight, local.start)
   else enterFlight(flight, motion.matches)
+  if (withBoat && shot === quayView) {
+    previousTime = { ...time.clock }
+    time.close()
+    time.set(returnHour(0), true)
+    startReturn(flight)
+  }
   flight.weatherOffset = elapsed - flight.clock
   bay?.rig.end()
   paused = false
@@ -418,6 +454,11 @@ function launch() {
   request()
 }
 function back() {
+  if (previousTime) {
+    time.set(previousTime.hour, previousTime.running)
+    bay?.setHour(previousTime.hour)
+    previousTime = undefined
+  }
   clearControls()
   Object.assign(flight, createFlight())
   notice('')
@@ -447,7 +488,8 @@ function photo() {
   })
 }
 const actions: Record<string, () => void> = {
-  launch,
+  launch: () => launch(),
+  homeward: () => launch(true),
   back,
   hide,
   full,
@@ -456,7 +498,11 @@ const actions: Record<string, () => void> = {
     clearControls()
     notice('')
     time.close()
-    get('revisit').textContent = flying() ? (flight.nearIsland ? '继续飞行' : '领航回岛') : '去岛边观景'
+    get('revisit').textContent = flying()
+      ? flight.nearIsland
+        ? '继续飞行'
+        : '领航回岛'
+      : '去岛边观景'
     sound.wind(0, 0)
     journal.open()
     last = 0
@@ -480,7 +526,7 @@ const actions: Record<string, () => void> = {
   ocean: () => choose('ocean'),
   bayRoute: () => choose('bay'),
   bench() {
-    if (!nearBench(flight) || flight.benchRun || paused) return
+    if (!nearBench(flight) || flight.benchRun || flight.returning || paused) return
     clearControls()
     requestPass(flight)
     refreshFlight()
@@ -493,7 +539,7 @@ const actions: Record<string, () => void> = {
   },
   slow() {
     pilot.toggleSlow()
-    if (pilot.slow() && !flight.benchRun) flight.mode = 'manual'
+    if (pilot.slow() && !flight.benchRun && !flight.returning) flight.mode = 'manual'
     refreshSlow()
     refreshFlight()
   },
@@ -582,6 +628,7 @@ function controls() {
     KeyR: 'home',
     KeyG: 'guide',
     KeyB: 'bench',
+    KeyV: 'homeward',
     Digit1: 'sky',
     Digit2: 'ocean',
     Digit3: 'bayRoute',
@@ -636,7 +683,11 @@ function controls() {
       if (!paused && flying() && pilot.key(e.code, true)) {
         if (e.code.startsWith('Shift')) refreshSlow()
         // A quick tap can begin and end between animation frames.
-        if (flight.mode !== 'manual' && !(flight.benchRun && e.code.startsWith('Shift'))) {
+        if (
+          flight.mode !== 'manual' &&
+          !((flight.benchRun || flight.returning) && e.code.startsWith('Shift'))
+        ) {
+          releaseReturn(flight)
           releasePass(flight)
           flight.mode = 'manual'
           refreshFlight()

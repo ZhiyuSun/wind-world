@@ -9,18 +9,14 @@ import {
 } from 'three'
 import { parts, type Point } from './geometry.ts'
 import { hoop, oval, streetLamps } from './street.ts'
-import { wrapHour } from './daylight.ts'
+import { harbourOrigin } from './bench.ts'
+import { passage, hullX, hullZ, hullYaw } from './homeward.ts'
+export { passage } from './homeward.ts'
 
 const smooth = MathUtils.smoothstep
 const shell = 0xffefd3,
   trim = 0x207577,
   beamInk = 0x483d36
-// The inshore boat keeps to the south of the quay. It is tied up overnight.
-export function passage(hour: number) {
-  const h = wrapHour(hour)
-  return smooth(h, 6.14, 7.25) * (1 - smooth(h, 16.51, 17.83))
-}
-
 function cutter() {
   const p = parts()
   const { box, beam, quad } = p
@@ -73,7 +69,59 @@ function cutter() {
   beam([-1.28, 1, 0], [-1.28, 4.92, 0], 0.063, 0x92613e)
   beam([-1.28, 4.59, 0], [3.45, 1.55, 0], 0.017, beamInk)
   beam([-1.28, 4.59, 0], [-3.18, 1.19, 0], 0.021, beamInk)
-  p.tri([-1.28, 4.8, 0], [-2.38, 4.493, 0.13], [-1.28, 4.212, 0], 0xe94121)
+  // Wheelhouse trim, bow rail and a drying line above the catch.
+  for (const s of [-1, 1]) {
+    for (const x of [-0.33, 0.23, 0.86, 1.49]) box(x, 2.18, s * 0.914, 0.055, 0.86, 0.05, 0xf2d69a)
+    for (const x of [-0.41, 1.57]) box(x, 2.18, s * 0.43, 0.1, 0.88, 0.06, 0xf2d69a)
+    box(0.58, 2.62, s * 0.95, 2.19, 0.085, 0.105, 0x744631)
+    box(0.58, 1.75, s * 0.94, 2.19, 0.07, 0.1, 0xc69258)
+    let prev: Point | undefined
+    for (const i of [3, 4, 5, 6]) {
+      const a = hull(i, 6, s)
+      const b: Point = [a[0], a[1] + 0.44, a[2]]
+      beam(a, b, 0.026, 0xe7d6b3)
+      if (prev) beam(prev, b, 0.036, 0xe7d6b3)
+      prev = b
+    }
+    for (let j = 0; j < 3; j++) {
+      const x = -2.98 + j * 0.59
+      beam([x, 1.09, 0.85 * s], [x, 1.73, 0.85 * s], 0.039, beamInk)
+      if (j) beam([x - 0.59, 1.69, 0.85 * s], [x, 1.69, 0.85 * s], 0.033, 0xeac383)
+    }
+    box(-0.12, 3, s * 0.87, 0.27, 0.18, 0.18, s > 0 ? 0xf14f32 : 0x52b697)
+    beam([-1.28, 3.7, 0], [-1.28, 3.7, 0.93 * s], 0.039, 0xb28b55)
+    beam([-1.28, 3.7, 0.93 * s], [-2.89, 1.72, 0.85 * s], 0.013, beamInk)
+    for (let j = 0; j < 3; j++) {
+      const x = -1.62 - j * 0.42
+      const y = 3.7 - ((3.7 - 1.72) * (Math.abs(x) - 1.28)) / 1.61
+      beam([x, y, s * 0.89], [x, y - 0.19, s * 0.89], 0.018, beamInk)
+      oval(p, x, y - 0.25, s * 0.89, 0.099, 0.144, 0.099, j === 1 ? shell : 0xf29b3c)
+    }
+  }
+  for (let i = 0; i < 5; i++) box(-3.401, 0.28 + i * 0.089, 0, 0.015, 0.013, 1.12, 0xbda285)
+  box(-3.424, 0.69, 0, 0.07, 0.38, 0.48, 0x9c5335)
+  beam([-3.42, 0.6, 0], [-3.52, -0.1, 0], 0.069, 0x445155)
+  // The cloth shares the mast's motion but flexes independently in the breeze.
+  const flag = parts()
+  for (let i = 0; i < 10; i++) {
+    const edge = (j: number, s: number): Point => [
+      -1.28 - j * 0.134,
+      4.51 + (1 - j / 10) * 0.32 * s,
+      0,
+    ]
+    flag.quad(edge(i, 1), edge(i, -1), edge(i + 1, -1), edge(i + 1, 1), i === 2 ? shell : 0xee4728)
+  }
+  const pennant = flag.finish()
+  const attr = pennant.geometry.getAttribute('position')
+  const rest = attr.array.slice()
+  function flutter(t: number) {
+    for (let i = 0; i < attr.count; i++) {
+      const s = -rest[i * 3] - 1.28
+      attr.setY(i, rest[i * 3 + 1] + s * (0.082 * Math.sin(6 * s - 4 * t) - 0.068))
+      attr.setZ(i, 0.165 * s * Math.sin(4.2 * s - 5.1 * t))
+    }
+    attr.needsUpdate = true
+  }
   for (const s of [-1, 1]) {
     for (const i of [-2.48, -1.49, 1.29]) {
       const z = 1.22 * s
@@ -88,15 +136,31 @@ function cutter() {
       for (let j = 0; j < 3; j++) box(x, 1.15 + 0.156 * j, z, 0.7, 0.115, 0.724, 0xf1b66b)
       oval(p, x, 1.64, z, 0.25, 0.218, 0.224, x < -2.5 ? 0xe2582b : 0xfbe7bd)
     }
-  const mesh = p.finish()
+  // Glazing sits proud of the timber panels at both ends of the wheelhouse.
   const lights = parts()
+  for (const s of [-1, 1]) {
+    for (const j of [-1, 0, 1]) {
+      const x = 0.58 + s * 1.07,
+        z = j * 0.55
+      box(x, 2.2, z, 0.04, 0.77, 0.51, 0x995c39)
+      box(x + s * 0.024, 2.2, z, 0.024, 0.69, 0.45, 0x234361)
+      lights.box(x + s * 0.041, 2.2, z, 0.012, 0.69, 0.45, 0xffc362)
+      box(x + s * 0.052, 2.41, z, 0.014, 0.033, 0.45, 0x9cb0a3)
+    }
+    box(0.58 + s * 1.12, 1.77, 0, 0.11, 0.074, 1.81, 0xa66a44)
+    box(0.58 + s * 1.12, 2.63, 0, 0.11, 0.05, 1.86, 0x824d33)
+  }
+  box(-0.525, 1.43, 0, 0.068, 0.6, 0.53, 0x81472d)
+  for (let i = 0; i < 4; i++) box(-0.57, 1.43, -0.19 + i * 0.125, 0.033, 0.54, 0.11, 0xc68c58)
+  oval(p, -0.614, 1.54, 0.135, 0.035, 0.035, 0.035, 0xffc248)
+  const mesh = p.finish()
   lights.box(0.58, 2.184, 0, 2.074, 0.829, 1.805, 0xffc362)
   const cabin = lights.finish()
   cabin.userData.emissive = true
   cabin.material.transparent = true
-  mesh.add(cabin)
+  mesh.add(cabin, pennant)
   mesh.name = '归港的小渔船'
-  return { mesh, cabin }
+  return { mesh, cabin, flutter }
 }
 
 // A single billboard batch for the drifting wisps and another for the lamps.
@@ -163,7 +227,7 @@ function softPoints(count: number, glow: boolean) {
 
 export function harbour(ground: (x: number, z: number) => number) {
   const group = new Group(),
-    { mesh: boat, cabin } = cutter(),
+    { mesh: boat, cabin, flutter } = cutter(),
     smoke = softPoints(36, false),
     halos = softPoints(streetLamps.length + 2, true)
   const ovens = [
@@ -173,21 +237,31 @@ export function harbour(ground: (x: number, z: number) => number) {
   ].map(([x, z, w, n]) => [x + w * 0.27, ground(x, z) + n * 2.4 + 1.4 + w * 0.31, z - 0.63])
   streetLamps.forEach(([x, z, h], i) => halos.place(i, x, (h ?? ground(x, z)) + 2.6, z, 1.55, 0.54))
   for (let i = 0; i < 2; i++)
-    halos.place(streetLamps.length + i, 16.52 + 2.96 * i, ground(18, 13.2) + 1.44, 15.71, 1.65, 0.256)
+    halos.place(
+      streetLamps.length + i,
+      16.52 + 2.96 * i,
+      ground(18, 13.2) + 1.44,
+      15.71,
+      1.65,
+      0.256,
+    )
   halos.flush()
   group.add(boat, smoke.mesh, halos.mesh)
   return {
     group,
     update(t: number, h: number, lamps: number) {
       const distance = passage(h)
+      flutter(t)
       cabin.visible = lamps > 0.001
       cabin.material.opacity = lamps
-      boat.position.set(37 + distance * 43, 0.043 + 0.078 * Math.sin(1.34 * t), 10.08 + distance * 74)
+      boat.position.set(
+        hullX(distance) - harbourOrigin.x,
+        0.043 + 0.078 * Math.sin(1.34 * t),
+        hullZ(distance) - harbourOrigin.z,
+      )
       boat.rotation.set(
         0.053 * Math.sin(t * 1.132),
-        -0.055 -
-          0.989 * smooth(distance, 0, 0.2) +
-          Math.PI * smooth(h, 11, 13) * smooth(distance, 0, 0.16),
+        hullYaw(h, distance),
         0.029 * Math.sin(t * 1.045),
         'YXZ',
       )

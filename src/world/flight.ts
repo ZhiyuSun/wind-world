@@ -1,3 +1,4 @@
+import { flyReturn, releaseReturn } from './homeward.ts'
 import {
   harbourOrigin,
   approach as offshoreEntry,
@@ -45,6 +46,9 @@ export function createFlight() {
     pitch: 0,
     turn: 0,
     benchRun: '' as '' | 'approach' | 'pass',
+    returning: false,
+    returnTime: 0,
+    returnMix: 0,
     benchTime: 0,
     benchMix: 0,
     benchIn: null as Approach | null,
@@ -145,6 +149,7 @@ export function destination(f: Flight) {
 }
 export function navigate(f: Flight, course: Course) {
   if (f.mode === 'ready') return
+  releaseReturn(f)
   releasePass(f)
   f.course = course
   f.archApproach =
@@ -154,6 +159,7 @@ export function navigate(f: Flight, course: Course) {
   f.mode = destination(f) ? 'guide' : 'manual'
 }
 export function toggleGuide(f: Flight) {
+  if (f.returning) return releaseReturn(f)
   if (f.benchRun) return releasePass(f)
   if (f.mode === 'ready' || !destination(f)) return
   f.mode = f.mode === 'guide' ? 'manual' : 'guide'
@@ -196,9 +202,12 @@ export function clearance(x: number, z: number, passage = 0) {
 function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean) {
   f.clock += dt
   if (steer || lift) {
+    releaseReturn(f)
     releasePass(f)
     f.mode = 'manual'
   }
+  if (f.returning) return flyReturn(f, dt, slow)
+  f.returnMix = Math.max(0, f.returnMix - dt * 0.85)
   const toEntry =
     f.benchRun === 'approach' ? Math.hypot(f.x - offshoreEntry.x, f.z - offshoreEntry.z) : Infinity
   if (toEntry < 5) startPass(f)

@@ -7,6 +7,8 @@ uniform sampler2D uDepth;
 uniform mat4 uViewToWorld;
 uniform mat4 uClipToView;
 uniform float uTime;
+uniform vec4 uCutter; // centre of the waterline and direction of travel
+uniform float uWake;
 uniform vec4 uAir[2];
 uniform vec4 uBreeze;
 varying vec2 vScreen;
@@ -255,6 +257,29 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
     float surf=lace*.81+smoothstep(.47,.88,tiny.g*broad.b+.22*ripple.a)*(1.-smoothstep(.16,2.8,abs(shore)));
     vec3 foam=mix(mix(vec3(.94,1.,.95),vec3(1.,.76,.52),uLight.x),vec3(.36,.59,.79),uLight.y);
     water=mix(water,foam,clamp(surf,0.,.92));
+  }
+  // Contact shadow and broken crests trailing the moving hull.
+  vec2 aft = uCutter.xy - p;
+  if(dot(aft,aft)<484.){
+    float run = dot(aft,uCutter.zw);
+    float side = abs(dot(aft,vec2(-uCutter.w,uCutter.z)));
+    float dist = length(vec2(run*.36,side));
+    water *= 1.-.42*exp(-dist*dist*.74);
+    vec3 froth = mix(vec3(.9,.995,1.),vec3(1.,.85,.72),uLight.x);
+    froth = mix(froth,vec3(.38,.54,.82),uLight.y);
+    float lace = smoothstep(.39,.73,.41*tiny.b+.4*ripple.b+.19*sparkle.a);
+    float inside = 1.-smoothstep(2.,3.4,abs(run));
+    float lip = exp(-sq((dist-1.02-.18*ripple.g)*5.))*inside;
+    float wedge = max(0.,run+2.95);
+    float edge = side-.27*wedge-.27*(ripple.r-.5)-.32;
+    float fade = 1.-smoothstep(1.,4.+16.*uWake,run);
+    float band = exp(-sq(edge/(.16+.033*wedge)))+.44*exp(-sq((edge+.66)/.29));
+    float churn = smoothstep(2.6,4.,run)*exp(-sq(side/(.95+wedge*.047)));
+    float crests = .62+.38*sin(3.1*wedge-7.3*t+4.*ripple.a);
+    float spray = (band*smoothstep(0.,1.,wedge)+churn*crests)*fade*uWake;
+    water=mix(water,froth,clamp(spray*(.32+1.06*lace)+lip*(.14+.47*lace),0.,.92));
+    float lamp = exp(-sq(.94*side)-sq(.48*(run+.55)));
+    water+=vec3(.95,.42,.096)*lamp*(.24+1.15*lace)*uLight.w;
   }
   return water;
 }
