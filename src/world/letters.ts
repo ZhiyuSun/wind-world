@@ -47,6 +47,8 @@ export function writeLetter(f: Flight, reply = ''): Letter {
     memory = '你飞过最后一座小岛以后，望远镜里就只剩下蓝色。我把镜筒倒过来，试试看能不能再多装一点海。'
   else if (f.metGulls)
     memory = '有两只海鸥一直贴着你飞。你飞得那么低，我都脱了鞋准备下去捞了。还好，我的袜子刚晾干。'
+  else if (f.sawPier)
+    memory = '你飞过栈桥的时候，钟响了一声。我从楼上跑下来，鞋穿反了。等我跑到码头，彩旗还在动。'
   else
     memory =
       '你绕过风车的时候，我从灯塔上往下跑。跑到一半，又往上爬了两层。那扇小圆窗刚好能看见你拐回来。'

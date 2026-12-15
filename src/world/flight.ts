@@ -1,3 +1,4 @@
+import { passPier } from './pier.ts'
 import { flyReturn, releaseReturn } from './homeward.ts'
 import {
   harbourOrigin,
@@ -49,6 +50,9 @@ export function createFlight() {
     returning: false,
     returnTime: 0,
     returnMix: 0,
+    bellAge: -1,
+    bellArmed: true,
+    sawPier: false,
     benchTime: 0,
     benchMix: 0,
     benchIn: null as Approach | null,
@@ -428,7 +432,10 @@ function arrive(f: Flight) {
 export function advanceFlight(f: Flight, seconds: number, steer = 0, lift = 0, slow = false) {
   if (f.mode === 'ready' || seconds <= 0) return
   const n = Math.ceil(seconds * 90)
-  for (let i = 0; i < n; i++) step(f, seconds / n, clamp(steer, -1, 1), clamp(lift, -1, 1), slow)
+  for (let i = 0; i < n; i++) {
+    step(f, seconds / n, clamp(steer, -1, 1), clamp(lift, -1, 1), slow)
+    passPier(f, seconds / n)
+  }
 }
 
 // Count time spent flying toward the low sun. A night return must approach

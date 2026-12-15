@@ -1,3 +1,4 @@
+import { pierBell } from './world/pier.ts'
 import { releaseReturn, returnHour, startReturn } from './world/homeward.ts'
 import { nearBench, requestPass, releasePass } from './world/bench.ts'
 import { timePanel } from './ui/time.ts'
@@ -291,10 +292,16 @@ function tick(dt: number) {
     nearIsland,
     rising,
   } = flight
-  const returning = flight.returning,
+  const bellAge = flight.bellAge,
+    returning = flight.returning,
     benchRun = flight.benchRun,
     near = nearBench(flight)
   advanceFlight(flight, dt, pilot.turn(), pilot.lift(), pilot.slow())
+  if (flight.bellAge >= 0 && (bellAge < 0 || flight.bellAge < bellAge))
+    sound.pier(
+      (pierBell.x - flight.x) * Math.cos(flight.heading) +
+        (pierBell.z - flight.z) * Math.sin(flight.heading),
+    )
   if (returning) time.set(returnHour(flight.returnTime), true)
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
@@ -393,7 +400,10 @@ function render(now: number) {
   bay?.setHour(time.clock.hour)
   const dialog = postcard.open || journal.dialog.open
   bay?.draw(elapsed, dialog ? 0 : dt, flight, snap)
-  if (flying() && advancing) journal.record(flight)
+  if (flying() && advancing && bay) {
+    if (!flight.sawPier && bay.seesPier(flight)) flight.sawPier = true
+    journal.record(flight)
+  }
   if (!pausedNow() || !snap || (!dialog && bay?.rig.moving)) request()
 }
 function request() {
@@ -836,7 +846,7 @@ async function start() {
   try {
     await painting.decode()
     if (on.aborted) return
-    bay = createBay(canvas, painting)
+    bay = createBay(canvas, painting, motion)
     bay.resize()
     try {
       letter = parseLetter(localStorage.getItem(letterKey))

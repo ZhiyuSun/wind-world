@@ -1,3 +1,4 @@
+import { pierDetails } from './pier.ts'
 import { garden, sleepingCat, curtains, roofTiles, trimWindows } from './lane.ts'
 import { harbour } from './harbour.ts'
 import { bakery, finishHouse, quayDetails, clothesline } from './street.ts'
@@ -578,6 +579,8 @@ function settlement(town: boolean) {
   const kitten = town ? sleepingCat() : undefined
   const lace = town ? curtains(ground(11.3, 8.3)) : undefined
   if (kitten && lace) group.add(kitten.cat, lace.mesh)
+  const pier = town ? pierDetails(batch) : undefined
+  if (pier) group.add(pier.group)
   const port = town ? harbour(ground) : undefined
   if (port) group.add(port.group)
   const laundry = town ? clothesline(batch, ground) : undefined
@@ -637,7 +640,8 @@ function settlement(town: boolean) {
   group.add(village, light)
   return {
     group,
-    update(t: number, lit: boolean, lamps: number, hour: number) {
+    update(t: number, lit: boolean, lamps: number, hour: number, bellAge = -1) {
+      pier?.update(t, bellAge)
       lightStreet(lamps, t)
       kitten?.update(t)
       lace?.update(t, swell(group.position.x + 11, group.position.z + 11, t))
@@ -668,8 +672,8 @@ export function createIslands() {
   return {
     town: town.group,
     mill: mill.group,
-    update(t: number, lit: boolean, lamps = 0, hour = 12) {
-      town.update(t, lit, lamps, hour)
+    update(t: number, lit: boolean, lamps = 0, hour = 12, bellAge = -1) {
+      town.update(t, lit, lamps, hour, bellAge)
       mill.update(t, lit, lamps, hour)
     },
   }

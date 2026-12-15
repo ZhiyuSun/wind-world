@@ -1,3 +1,4 @@
+import { seePier } from './pier.ts'
 import { photoRig } from './photo.ts'
 import { lighting } from './daylight.ts'
 import { beacon, lightScene } from './lighting.ts'
@@ -22,6 +23,7 @@ import {
   follow,
   photoArc,
   catFrame,
+  pierFrame,
   returnFrame,
   benchFrame,
   catView,
@@ -46,7 +48,11 @@ import {
 } from './views.ts'
 import { clearance, launch, type Flight } from './flight.ts'
 
-export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
+export function createBay(
+  canvas: HTMLCanvasElement,
+  sky: HTMLImageElement,
+  motion: MediaQueryList,
+) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.autoClear = false
   renderer.setClearColor(0x000000, 0)
@@ -176,6 +182,11 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       focus,
       follow.fov + Math.min(16, Math.max(0, f.speed - 7) * 1.29) + narrow * 7 + 5.2 * pull,
     )
+    if (!motion.matches && !f.returning && !f.benchRun) {
+      const nextFov = pierFrame(f, h, camera.aspect, chase, focus, fov)
+      if (nextFov !== fov) chase.y = Math.max(chase.y, clearance(chase.x, chase.z, f.passage) + 1.4)
+      fov = nextFov
+    }
     if (f.returnMix) fov = returnFrame(f, camera.aspect, chase, focus, fov)
     camera.position.lerpVectors(look.fromArray(start.eye), chase, u)
     // Keep looking close to the aircraft even during the first camera move.
@@ -209,7 +220,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     )
     fleet.update(t)
     flock.update(t, f, camera.position)
-    islands.update(t, lit, light.lamps, light.hour)
+    islands.update(t, lit, light.lamps, light.hour, f.bellAge)
     glider.update(f, t)
     for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false
@@ -239,6 +250,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
 
   return {
     rig,
+    seesPier: (f: Flight) => seePier(f, camera),
     framePhoto(f: Flight) {
       if (f.mode === 'ready') rig.begin(target, photoArc(index))
       else if (f.returnMix > 0.9) rig.begin(focus, photoArc(quayView))

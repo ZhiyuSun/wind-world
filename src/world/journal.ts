@@ -8,6 +8,12 @@ export const pages = {
     '纸翼上那道红圈，跟着我一起离开了码头。',
     'M8 18 32 10 21 31 18 22Z M18 22 32 10 M8 26l6-3 M12 30l3-3',
   ],
+  pier: [
+    '栈桥的铜钟',
+    '足迹',
+    '风从彩旗的一头跑到另一头。飞出好远，耳朵里还留着那一声。',
+    'M8 13q12 5 24 0M11 14l2 5 3-4m9 0 3 4 1-5M14 27c4-4 0-8 6-9 6 1 2 5 6 9Z M18 29q2 3 4 0M20 18v-3',
+  ],
   sail: [
     '白帆浅滩',
     '足迹',
@@ -107,6 +113,8 @@ export function reached(f: Flight, id: Page) {
   switch (id) {
     case 'departure':
       return f.departed && f.clock >= 2.8
+    case 'pier':
+      return f.sawPier
     case 'sail':
       return !!(f.shores & 1)
     case 'mill':

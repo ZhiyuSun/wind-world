@@ -1,3 +1,4 @@
+import { pierBell } from './pier.ts'
 import { hullX, hullZ, passage, returnHour } from './homeward.ts'
 import { seat, bench, passOffset } from './bench.ts'
 import type { Flight } from './flight.ts'
@@ -257,4 +258,40 @@ export function returnFrame(f: Flight, aspect: number, eye: Vector3, target: Vec
   target.y += (2.65 + 1.73 * turn - target.y) * mix
   target.z += (f.z + z * (0.74 - 0.22 * spread) - target.z) * mix
   return MathUtils.lerp(fov, 51 + 9 * narrow, mix)
+}
+
+// Widen the view towards the deck only when it is already ahead of the pilot.
+// Leave yaw, steering and the glider's trajectory untouched.
+export function pierFrame(
+  f: Flight,
+  h: number,
+  aspect: number,
+  eye: Vector3,
+  target: Vector3,
+  fov: number,
+) {
+  const x = pierBell.x - f.x,
+    z = pierBell.z - f.z
+  if (Math.abs(x) > 38 || Math.abs(z) > 38 || f.y > 27) return fov
+  const forward = x * Math.sin(h) - z * Math.cos(h)
+  const side = x * Math.cos(h) + z * Math.sin(h)
+  const smooth = MathUtils.smoothstep
+  const blend =
+    (1 - f.returnMix) *
+    (1 - f.benchMix) *
+    smooth(forward, -4, 9) *
+    (1 - smooth(forward, 19, 33)) *
+    (1 - smooth(Math.abs(side), 5, 16)) *
+    (1 - smooth(f.y, 17, 27)) *
+    (1 - smooth(Math.abs(f.pitch), 0.4, 0.72))
+  const narrow = MathUtils.clamp((1.2 - aspect) / 0.75, 0, 1)
+  const back = blend * (4.2 + 1.6 * narrow)
+  const slide = blend * (5.9 - 1.8 * narrow)
+  eye.x += Math.cos(h) * slide - Math.sin(h) * back
+  eye.z += Math.sin(h) * slide + Math.cos(h) * back
+  target.x += Math.cos(h) * slide * 0.44
+  target.z += Math.sin(h) * slide * 0.44
+  eye.y += blend * 1.65
+  target.y -= blend * (3.65 + 1.65 * narrow)
+  return fov + blend * 4
 }

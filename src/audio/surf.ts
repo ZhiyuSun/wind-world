@@ -91,6 +91,33 @@ export function createSound() {
     evening(hour: number) {
       if (enabled && !document.hidden) surf?.evening(hour)
     },
+    pier(side: number) {
+      if (!surf || !enabled || document.hidden) return
+      const { ctx, master } = surf
+      const pan = ctx.createStereoPanner()
+      pan.pan.value = Math.max(-0.78, Math.min(0.78, side / 19))
+      pan.connect(master)
+      // A single bronze strike. The bright partials fade ahead of the low pair.
+      const start = ctx.currentTime + 0.035
+      for (const [hz, level, life] of [
+        [392, 0.043, 2.6],
+        [393.6, 0.024, 2.15],
+        [782, 0.038, 1.73],
+        [1037, 0.018, 1.04],
+        [1581, 0.01, 0.48],
+        [2085, 0.005, 0.19],
+      ]) {
+        const oscillator = ctx.createOscillator(),
+          gain = ctx.createGain()
+        oscillator.frequency.value = hz
+        gain.gain.setValueAtTime(0, start)
+        gain.gain.linearRampToValueAtTime(level, start + 0.009)
+        gain.gain.exponentialRampToValueAtTime(0.00005, start + life)
+        oscillator.connect(gain).connect(pan)
+        oscillator.start(start)
+        oscillator.stop(start + life + 0.01)
+      }
+    },
     chime(index: number) {
       if (!surf || !enabled || document.hidden) return
       const { ctx, master } = surf
