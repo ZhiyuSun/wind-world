@@ -182,7 +182,6 @@ function openEssay(back = false) {
   if (!page) return
   time.close()
   clearControls()
-  sound.wind(0, 0)
   sound.paper()
   get('paperFlight').textContent = flying() ? '折好，继续飞' : '折好，去海边飞'
   essay.open(page, back)
@@ -294,7 +293,6 @@ function openStory() {
     return
   }
   if (world.classList.contains('quiet')) hide()
-  sound.wind(0, 0)
   story.read(mail.place)
   last = 0
 }
@@ -367,7 +365,7 @@ function readLetter(atReply = false) {
   replyBox.open = !!letter
   get('legacyHint').hidden = !!letter
   updateReply()
-  sound.wind(0, 0)
+  sound.paper()
   postcard.showModal()
   postcard.scrollTop = atReply ? postcard.scrollHeight : 0
   last = 0
@@ -589,7 +587,7 @@ function tick(dt: number) {
     if (visible) notice(route[visited].memory)
   }
   if ((!balloons && flight.balloons) || (!whales && flight.whales) || (!clouds && flight.clouds)) {
-    sound.chime(flight.whales && !whales ? 4 : 5)
+    sound.chime(flight.whales && !whales ? 4 : flight.balloons && !balloons ? 5 : 0)
     if (visible)
       notice(
         !whales && flight.whales
@@ -655,6 +653,7 @@ function render(now: number) {
   if (film.active) {
     const t = film.frame(now)
     if (t >= preludeSeconds) return finishFilm('complete')
+    sound.filmFrame(t, !!film.page)
     if (film.page) {
       const take = closingTime(t, motion.matches)
       bay?.setHour(closingHour(take))
@@ -673,11 +672,8 @@ function render(now: number) {
     elapsed += dt
     if (!flight.returning) time.tick(dt)
     if (flying()) tick(dt)
-    sound.evening(time.clock.hour)
   }
-  if (flying() && !pausedNow())
-    sound.wind(flight.speed, flight.current + Math.sin((Math.PI * flight.wind) / 5.5))
-  else sound.wind(0, 0)
+  sound.bay(flight, reading(), paused, time.clock.hour)
   const finished = byWindow && !flying() && advancing && watch.tick(dt, sound.knock)
   if (finished) refreshWindow()
   bay?.setWindow(journal.answered() || finished, watch.flash)
@@ -776,7 +772,7 @@ function launch(withBoat = false) {
   last = 0
   refreshPause()
   refreshFlight()
-  sound.chime(0)
+  sound.phrase('takeoff')
   request()
 }
 function back() {
@@ -845,7 +841,6 @@ const actions: Record<string, () => void> = {
         ? '继续飞行'
         : '领航回岛'
       : '去岛边观景'
-    sound.wind(0, 0)
     syncLetter()
     journal.open(letter)
     last = 0
@@ -974,7 +969,7 @@ const actions: Record<string, () => void> = {
     try {
       const active = await sound.toggle()
       button('sound', active, active ? '关闭声音' : '开启声音', 'M')
-      if (active) sound.chime(0)
+      if (active) sound.bay(flight, reading(), paused, time.clock.hour)
     } catch {
       notice('暂时无法播放声音')
     }
@@ -1002,6 +997,7 @@ function controls() {
         letter = withReply(letter, reply.value, journal.answered())
         storeLetter()
         updatePaper()
+        if (letter.reply) sound.phrase('reply')
         if (letter.reply && !flying() && shot === 0 && event.submitter !== get('toPost'))
           bay?.liftWing(elapsed)
       }
@@ -1031,7 +1027,8 @@ function controls() {
     },
     { signal: on },
   )
-  for (const dialog of [postcard, journal.dialog, story.dialog, logbook, essay.dialog])
+  for (const dialog of [postcard, journal.dialog, story.dialog, logbook, essay.dialog]) {
+    dialog.addEventListener('beforetoggle', () => request(), { signal: on })
     dialog.addEventListener(
       'close',
       () => {
@@ -1043,6 +1040,7 @@ function controls() {
       },
       { signal: on },
     )
+  }
   if (!document.fullscreenEnabled) get('full').hidden = true
   document.addEventListener(
     'fullscreenchange',

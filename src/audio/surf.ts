@@ -1,3 +1,6 @@
+import type { Flight } from '../world/flight.ts'
+import { mixer } from './mix.ts'
+import { paperPhrase } from './phrase.ts'
 import { summerPlayer } from './summer.ts'
 import { kitchen } from './kitchen.ts'
 import { createEvening } from './evening.ts'
@@ -12,65 +15,16 @@ function buildSurf() {
     const channel = noise.getChannelData(i)
     for (let j = 0; j < channel.length; j++) channel[j] = Math.random() * 2 - 1
   }
-  const source = ctx.createBufferSource()
-  source.buffer = noise
-  source.loop = true
-  for (const [frequency, level, period] of [
-    [265, 0.24, 7.6],
-    [960, 0.082, 6.1],
-    [3680, 0.016, 4.9],
-  ]) {
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.value = frequency
-    filter.Q.value = 0.71
-    const layer = ctx.createGain()
-    layer.gain.value = level
-    const swell = ctx.createOscillator(),
-      depth = ctx.createGain()
-    swell.frequency.value = 1 / period
-    depth.gain.value = level * 0.73
-    swell.connect(depth).connect(layer.gain)
-    swell.start()
-    source.connect(filter).connect(layer).connect(master)
-  }
-  // Air over the paper edge. Reuse the noise buffer and ease every change
-  // on the audio clock so that slow render frames cannot click.
-  const rush = ctx.createBiquadFilter(),
-    level = ctx.createGain()
-  rush.type = 'bandpass'
-  rush.Q.value = 0.87
-  level.gain.value = 0
-  source.connect(rush).connect(level).connect(master)
-  let lastSpeed = -1,
-    lastLift = -1
-  function wind(speed: number, lift: number) {
-    if (
-      Math.abs(speed - lastSpeed) < 0.07 &&
-      Math.abs(lift - lastLift) < 0.012 &&
-      (speed > 0 || lastSpeed === 0)
-    )
-      return
-    lastSpeed = speed
-    lastLift = lift
-    const pace = Math.min(1, speed / 23)
-    const now = ctx.currentTime
-    rush.frequency.setTargetAtTime(340 + pace * 1210 + lift * 690, now, 0.14)
-    level.gain.setTargetAtTime(
-      speed > 0 ? 0.24 * pace * pace + 0.104 * lift : 0,
-      now,
-      speed > 0 ? 0.21 : 0.075,
-    )
-  }
-  source.start()
+  const mix = mixer(ctx, master, noise)
   return {
     ctx,
     master,
-    wind,
+    mix,
     noise,
-    kitchen: kitchen(ctx, master, noise),
+    phrase: paperPhrase(ctx, mix.effects),
+    kitchen: kitchen(ctx, mix.effects, noise),
     summer: summerPlayer(ctx, master),
-    evening: createEvening(ctx, master),
+    evening: createEvening(ctx, mix.keys),
   }
 }
 
@@ -80,6 +34,7 @@ export function createSound() {
   let screening = false
   let audibleFilm = false
   let suspendTimer = 0
+  let quietUntil = 0
   async function sync() {
     if (!surf) return
     const { ctx, master } = surf
@@ -97,29 +52,44 @@ export function createSound() {
       audibleFilm = audible
       if (screening && audible) surf ??= buildSurf()
       if (!surf) return
-      if (screening) surf.evening(0)
+      if (screening) {
+        surf.phrase.release()
+        surf.mix.film(offset, ending)
+      } else {
+        // Leave a breath of surf before the dusk accompaniment can return.
+        quietUntil = surf.ctx.currentTime + 1.8
+      }
       if (screening && playing && audible) surf.summer.play(offset, ending)
-      else surf.summer.stop()
+      else surf.summer.stop(!screening && enabled)
       void sync().catch(() => {})
     },
     async toggle() {
       surf ??= buildSurf()
       enabled = !enabled
+      if (!enabled) surf.phrase.release()
       await sync()
       return enabled
     },
     sync,
-    wind(speed: number, lift: number) {
-      if (enabled && !document.hidden) surf?.wind(speed, lift)
+    filmFrame(t: number, ending: boolean) {
+      if (screening && audibleFilm) surf?.mix.film(t, ending)
+    },
+    bay(flight: Flight, reading: boolean, paused: boolean, hour: number) {
+      if (!surf || !enabled || screening || document.hidden) return
+      surf.mix.bay(flight, reading, paused)
+      if (!reading && !paused) surf.evening(hour, quietUntil)
+    },
+    phrase(kind: 'takeoff' | 'reply') {
+      if (!surf || !enabled || screening || document.hidden) return
+      quietUntil = surf.ctx.currentTime + 2.8
+      surf.evening(0)
+      surf.phrase.play(kind)
     },
     bakery(dt: number, near: number) {
-      if (enabled && !document.hidden) surf?.kitchen(dt, near)
-    },
-    evening(hour: number) {
-      if (enabled && !document.hidden) surf?.evening(hour)
+      if (enabled && !screening && !document.hidden) surf?.kitchen(dt, near)
     },
     paper() {
-      if (!surf || !enabled || document.hidden) return
+      if (!surf || !enabled || screening || document.hidden) return
       const { ctx, master, noise } = surf
       for (const [offset, pitch, level] of [[0, 2600, 0.075], [0.13, 1480, 0.05]]) {
         const rustle = ctx.createBufferSource(), band = ctx.createBiquadFilter(), env = ctx.createGain()
@@ -136,8 +106,8 @@ export function createSound() {
       }
     },
     knock(inside: boolean) {
-      if (!surf || !enabled || document.hidden) return
-      const { ctx, master } = surf
+      if (!surf || !enabled || screening || document.hidden) return
+      const { ctx, mix } = surf
       const at = ctx.currentTime
       for (const ratio of [1, 2.83]) {
         const tone = ctx.createOscillator(),
@@ -147,17 +117,17 @@ export function createSound() {
         volume.gain.setValueAtTime(0, at)
         volume.gain.linearRampToValueAtTime(peak, at + 0.004)
         volume.gain.exponentialRampToValueAtTime(0.00001, at + 0.19)
-        tone.connect(volume).connect(master)
+        tone.connect(volume).connect(mix.effects)
         tone.start(at)
         tone.stop(at + 0.2)
       }
     },
     pier(side: number) {
-      if (!surf || !enabled || document.hidden) return
-      const { ctx, master } = surf
+      if (!surf || !enabled || screening || document.hidden) return
+      const { ctx, mix } = surf
       const pan = ctx.createStereoPanner()
       pan.pan.value = Math.max(-0.78, Math.min(0.78, side / 19))
-      pan.connect(master)
+      pan.connect(mix.effects)
       // A single bronze strike. The bright partials fade ahead of the low pair.
       const start = ctx.currentTime + 0.035
       for (const [hz, level, life] of [
@@ -180,15 +150,15 @@ export function createSound() {
       }
     },
     chime(index: number) {
-      if (!surf || !enabled || document.hidden) return
-      const { ctx, master } = surf
+      if (!surf || !enabled || screening || document.hidden) return
+      const { ctx, mix } = surf
       const motifs = [
-        [62, 69, 74, 76],
+        [74, 81], // Crossing the clouds. The mail ship completes the phrase.
         [69, 74, 78],
         [71, 74, 81],
         [66, 69, 73, 76, 74],
         [50, 57, 62, 66, 69],
-        [74, 81, 85, 90],
+        [85, 90],
         [69, 76, 81, 83, 88],
         [45, 52, 57, 62, 66, 69, 73, 76, 74, 69, 64, 66, 62],
         [90, 97, 93],
@@ -196,13 +166,15 @@ export function createSound() {
         [76, 81],
         [81, 76],
       ]
+      const sky = index === 0 || index === 5
+      const strength = sky ? 0.58 : 1
       motifs[index].forEach((note, i) => {
         const start =
           ctx.currentTime +
           i * (index === 7 ? 0.34 : index >= 8 ? 0.285 : 0.235) +
           (index >= 8 ? 0.092 * Math.sin(i * 2) : 0)
         for (const [ratio, amount] of [
-          [1, index >= 8 ? 0.046 : 0.105],
+          [1, index >= 8 ? 0.04 : 0.072],
           [index >= 8 ? 2.68 : 2.01, index >= 8 ? 0.005 : 0.019],
           [3.98, index >= 8 ? 0.001 : 0.007],
         ]) {
@@ -210,9 +182,12 @@ export function createSound() {
             env = ctx.createGain()
           tone.frequency.value = 440 * 2 ** ((note - 69) / 12) * ratio
           env.gain.setValueAtTime(0, start)
-          env.gain.linearRampToValueAtTime(amount, start + (index === 7 ? 0.18 : 0.024))
+          env.gain.linearRampToValueAtTime(
+            amount * strength,
+            start + (index === 7 ? 0.18 : sky ? 0.112 : 0.024),
+          )
           env.gain.exponentialRampToValueAtTime(0.0001, start + 2.6 / Math.sqrt(ratio))
-          tone.connect(env).connect(master)
+          tone.connect(env).connect(mix.effects)
           tone.start(start)
           tone.stop(start + 2.7)
         }

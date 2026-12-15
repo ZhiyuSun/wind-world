@@ -30,7 +30,9 @@
 | `src/world/prelude.ts`、`src/ui/summer.ts` | 独立序章时钟、可见性、播放控制与字幕。主循环优先绘制序章，暂停飞行、昼夜和手记更新。四个镜头由 `views.ts` 的 `summerFrame` 控制 |
 | `src/world/epilogue.ts` | 从作文的旅途记录选择约定与伴飞，按秒采样独立的纸飞机轨迹。由 `closingFrame` 负责三个机位，减少动态效果时每镜固定一个时刻 |
 | `src/audio/summer.ts` | 首次点播分别合成并缓存 24 kHz 双声道主题与尾声变奏，按序章秒数续播。退出后恢复环境声开关 |
-| `src/audio/surf.ts` | 首次启用声音时创建音频图，按可见性淡入淡出 |
+| `src/audio/surf.ts` | 首次启用声音时创建音频图，按可见性淡入淡出。保留海湾和影片各自的声音开关 |
+| `src/audio/mix.ts` | 涌浪、浪花、纸翼风声、黄昏伴奏与事件分轨。飞行高度、速度、侧倾和上升气流控制增益、频率和声像，影片按时钟交接。复用同一组节点 |
+| `src/audio/phrase.ts` | 起飞、回信的四音钢琴短句，按原曲节拍调度。新短句让前一句退去 |
 | `scripts/standalone.mjs` | 检查构建产物，保留 Three.js 声明，内联为离线 HTML |
 
 ## 每帧如何绘制

@@ -268,13 +268,15 @@ export function renderSummer(ending = false) {
 export function summerPlayer(ctx: AudioContext, master: GainNode) {
   const buffers = new Map<boolean, AudioBuffer>()
   let current: { source: AudioBufferSourceNode; gain: GainNode } | undefined
-  function stop() {
+  function stop(leaveToBay = false) {
     if (!current) return
     const { source, gain } = current
     const now = ctx.currentTime
-    gain.gain.cancelScheduledValues(now)
-    gain.gain.setTargetAtTime(0, now, 0.024)
-    source.stop(now + 0.14)
+    // Skipping a film mid-chord gets a longer release than muting or pausing.
+    if (gain.gain.cancelAndHoldAtTime) gain.gain.cancelAndHoldAtTime(now)
+    else gain.gain.cancelScheduledValues(now)
+    gain.gain.setTargetAtTime(0, now, leaveToBay ? 0.135 : 0.024)
+    source.stop(now + (leaveToBay ? 0.86 : 0.14))
     current = undefined
   }
   function play(at: number, ending = false) {
@@ -292,7 +294,7 @@ export function summerPlayer(ctx: AudioContext, master: GainNode) {
     source.buffer = buffer
     source.connect(gain).connect(master)
     gain.gain.setValueAtTime(0, ctx.currentTime)
-    gain.gain.linearRampToValueAtTime(0.83, ctx.currentTime + 0.09)
+    gain.gain.linearRampToValueAtTime(0.605, ctx.currentTime + 0.09)
     source.start(ctx.currentTime, at)
     current = { source, gain }
   }

@@ -50,10 +50,10 @@ export function createEvening(ctx: AudioContext, master: GainNode) {
   }
   let active = false,
     next = 0
-  return (hour: number) => {
-    const dusk = hour >= 16.82 && hour <= 19.4
+  return (hour: number, quietUntil = 0) => {
+    const dusk = hour >= 16.82 && hour <= 19.4 && ctx.currentTime >= quietUntil
     if (dusk !== active) {
-      keys.gain.setTargetAtTime(dusk ? 1 : 0, ctx.currentTime, 0.55)
+      keys.gain.setTargetAtTime(dusk ? 1 : 0, ctx.currentTime, dusk ? 0.55 : 0.19)
       active = dusk
     }
     if (dusk && ctx.currentTime >= next) {
