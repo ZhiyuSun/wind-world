@@ -40,14 +40,22 @@ export function sunlight(
     const h = pos.getY(i),
       da = pos.getY(i + 1) - h,
       db = pos.getY(i + 2) - h
-    for (let v = y0; v <= y1; v++)
+    // Reject pixels outside the triangle before the two divisions.
+    const sign = Math.sign(determinant)
+    for (let v = y0; v <= y1; v++) {
+      const rowC = (v - y) * c,
+        rowA = (v - y) * a
       for (let u = x0; u <= x1; u++) {
-        const s = ((u - x) * d - (v - y) * c) / determinant,
-          t = ((v - y) * a - (u - x) * b) / determinant
-        if (s < 0 || t < 0 || s + t > 1) continue
+        const ds = (u - x) * d - rowC,
+          dt = rowA - (u - x) * b
+        if (sign * ds < 0 || sign * dt < 0) continue
+        const s = ds / determinant,
+          t = dt / determinant
+        if (s + t > 1) continue
         const ix = v * size + u
         levels[ix] = Math.max(levels[ix], Math.round((h + s * da + t * db) * 8))
       }
+    }
   }
   const map = new DataTexture(levels, size, size, RedFormat)
   map.minFilter = map.magFilter = LinearFilter

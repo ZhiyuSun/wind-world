@@ -34,7 +34,10 @@
 | `src/audio/surf.ts` | 首次启用声音时创建音频图，按可见性淡入淡出。保留海湾和影片各自的声音开关 |
 | `src/audio/mix.ts` | 涌浪、浪花、纸翼风声、黄昏伴奏与事件分轨。飞行高度、速度、侧倾和上升气流控制增益、频率和声像，影片按时钟交接。复用同一组节点 |
 | `src/audio/phrase.ts` | 起飞、回信的四音钢琴短句，按原曲节拍调度。新短句让前一句退去 |
-| `scripts/standalone.mjs` | 检查构建产物，保留 Three.js 声明，内联为离线 HTML |
+| `tools/benchmark.html`、`tools/benchmark.js` | 开发时在固定画布上取五个场景，每组绘制结束读回一个像素以等待 GPU。计时逻辑不进游戏 |
+| `tools/lookout.html`、`tools/lookout.js`、`src/world/lookout.ts` | 与玩家数据隔离的选镜页。私有飞行状态每步 1/90 秒，回拖时从航段起点重算。追踪方向取自同一模拟，在 `views.ts` 中调整鲸跃、竖屏邮船与末段远景 |
+| `src/audio/landing.ts` | 选镜页按鲸跃时间合成入水声。与主题、变奏一起放在双声道缓冲中，拖动时从同一位置继续 |
+| `scripts/standalone.mjs` | 两个入口分别构建，实景选镜通过 Vite 在内存中打包，复用离线资源检查与 Three.js 声明，不向游戏资源目录写第二份脚本 |
 
 ## 每帧如何绘制
 

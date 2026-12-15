@@ -126,7 +126,8 @@ function ribbon(side: number) {
   function update(t: number, plane: Mesh, pressure: number) {
     mesh.material.opacity = 0.6 + 0.4 * pressure
     point.set(side * 1.6, 0.265, 1.29).applyMatrix4(plane.matrixWorld)
-    if (t < frameTime || t - frameTime > 0.25) {
+    // A seek can jump between two flights with almost the same clock.
+    if (t < frameTime || t - frameTime > 0.25 || previous.distanceToSquared(point) > 12 ** 2) {
       for (const v of track) v.copy(point)
       last = frameTime = t
       previous.copy(point)

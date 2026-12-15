@@ -13,10 +13,17 @@ export function shoreMap() {
       cz = n / 2 + z / px - 0.5
     const dx = Math.ceil((rx + 8) / px),
       dz = Math.ceil((rz + 8) / px)
+    const radius = Math.min(rx, rz)
+    const x0 = Math.max(0, Math.floor(cx - dx)),
+      x1 = Math.min(n, cx + dx)
     for (let j = Math.max(0, Math.floor(cz - dz)); j < Math.min(n, cz + dz); j++) {
-      for (let i = Math.max(0, Math.floor(cx - dx)); i < Math.min(n, cx + dx); i++) {
-        const d = (Math.hypot(((i - cx) * px) / rx, ((j - cz) * px) / rz) - 1) * Math.min(rx, rz)
+      const v = ((j - cz) * px) / rz
+      const v2 = v * v
+      for (let i = x0; i < x1; i++) {
         const index = j * n + i
+        if (!field[index]) continue
+        const u = ((i - cx) * px) / rx
+        const d = (Math.sqrt(u * u + v2) - 1) * radius
         field[index] = Math.min(field[index], Math.max(0, Math.round(32 * d + 48)))
       }
     }

@@ -139,11 +139,16 @@ export const destinations = [
 // Stay in the adult whale's frame of reference. The long portrait lens
 // looks more along the spine to keep the tail and the calf in view.
 const leader = new Vector3()
-export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vector3, breach = -1) {
   const heading = whalePath(t, false, leader)
   const narrow = Math.max(0, Math.min(1, (1.52 - aspect) / 1.08))
   const orbit = 0.48 + 0.28 * Math.sin(t * 0.162) + 0.51 * narrow
-  const distance = 24.5 + 11 * narrow + 15 * Math.max(0, 0.81 / aspect - 1)
+  const scouting = breach >= 0
+  const distance =
+    24.5 +
+    11 * narrow +
+    15 * Math.max(0, 0.81 / aspect - 1) +
+    (scouting ? 3.8 + 8 * narrow + 8 * Math.max(0, 0.5 / aspect - 1) : 0)
   const x = leader.x + excursions.ocean.x,
     z = leader.z + excursions.ocean.z
   eye.set(
@@ -152,6 +157,16 @@ export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vect
     z + distance * Math.cos(orbit - heading),
   )
   target.set(x - 0.9 * Math.cos(heading), 1.7 + 1.1 * narrow, z + 0.9 * Math.sin(heading))
+  // Give the lifted nose room without losing the waterline on the way down.
+  if (scouting) {
+    const rise =
+      MathUtils.smoothstep(breach, 0, 1.58) * (1 - MathUtils.smoothstep(breach, 2.48, 4.38))
+    const widen = 6.9 * (1 - narrow) * rise
+    eye.x -= widen * Math.sin(orbit - heading)
+    eye.z += widen * Math.cos(orbit - heading)
+    eye.y += 1.4 * rise
+    target.y += 5.1 * rise
+  }
   return 43 + narrow * 16
 }
 
@@ -512,4 +527,38 @@ export function closingFrame(t: number, aspect: number, eye: Vector3, target: Ve
   eye.set(f.x + side + back * Math.sin(yaw), f.y + rise, f.z + back * Math.cos(yaw))
   target.set(f.x + side, f.y + back * (0.11 - 0.055 * hold), f.z - 0.6)
   return 44 + 10 * narrow - 5 * hold
+}
+
+// These adjustments belong to the shot viewer. In play, steering always
+// takes priority and the pilot keeps the usual follow distance.
+export function scoutFrame(f: Flight, aspect: number, eye: Vector3, target: Vector3, fov: number) {
+  const narrow = MathUtils.clamp((1.55 - aspect) / 0.94, 0, 1)
+  if (f.y > 94 && narrow) {
+    // Circle behind the paper to keep the envelope on the ship in view.
+    const blend = narrow * MathUtils.smootherstep(f.clock, 12, 19.5)
+    const shipX = excursions.sky.x - 8 + 3 * Math.cos(0.17 * f.clock)
+    const angle = Math.atan2(shipX - f.x, f.z - excursions.sky.z + 65)
+    const back = 11.4 + (4 + 14 * Math.max(0, 0.65 / aspect - 1)) * blend
+    // Raise the sight line as the gondola crosses the wing. Moving just
+    // the aim point would move both subjects together on screen.
+    eye.y += back * 0.37 * blend
+    target.y += back * 0.165 * blend
+    eye.x += (f.x - back * Math.sin(angle) - eye.x) * blend
+    eye.z += (f.z + back * Math.cos(angle) - eye.z) * blend
+    target.x += (f.x + 3 * Math.sin(angle) - target.x) * blend
+    target.z += (f.z - 3 * Math.cos(angle) - target.z) * blend
+    return fov + (9 + 15 * Math.max(0, 0.65 / aspect - 1)) * blend
+  }
+  const away = MathUtils.smootherstep(f.clock, 16.55, 24.55)
+  if (!away || f.companion.phase === 'waiting') return fov
+  // Keep both wings moving along their real paths as the camera slows.
+  const back = 42 + 10 * narrow
+  const angle = 0.1 + 0.025 * narrow
+  eye.x += (f.x + 1.6 - back * Math.sin(angle) - eye.x) * away
+  eye.y += (f.y + 2.4 - eye.y) * away
+  eye.z += (f.z + back * Math.cos(angle) - eye.z) * away
+  target.x += (f.x + 1.6 - target.x) * away
+  target.y += (f.y + 4.6 - target.y) * away
+  target.z += (f.z - target.z) * away
+  return MathUtils.lerp(fov, 41 + 11 * narrow, away)
 }

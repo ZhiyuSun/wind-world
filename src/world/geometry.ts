@@ -2,7 +2,7 @@ import {
   BufferGeometry,
   Color,
   DoubleSide,
-  Float32BufferAttribute,
+  BufferAttribute,
   Mesh,
   MeshBasicMaterial,
   Vector3,
@@ -12,12 +12,39 @@ export type Point = [number, number, number]
 
 // Batch coloured parts into a single mesh. Vertex colours encode light and contact shadows.
 export function parts() {
-  const vertices: number[] = []
-  const colors: number[] = []
+  // Most batches are tiny, while each village has hundreds of thousands
+  // of vertices. Grow in triangle-sized blocks and convert to float once.
+  let vertices = new Float32Array(9 * 32)
+  let colors = new Float32Array(vertices.length)
+  let offset = 0
+  const palette = new Map<number, Color>()
   function tri(a: Point, b: Point, c: Point, ink: number, light = 1) {
-    const color = new Color(ink).multiplyScalar(light)
-    vertices.push(...a, ...b, ...c)
-    for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b)
+    if (offset === vertices.length) {
+      const next = new Float32Array(offset * 2)
+      const tint = new Float32Array(next.length)
+      next.set(vertices)
+      tint.set(colors)
+      vertices = next
+      colors = tint
+    }
+    let color = palette.get(ink)
+    if (!color) {
+      color = new Color(ink)
+      palette.set(ink, color)
+    }
+    const r = color.r * light,
+      g = color.g * light,
+      blue = color.b * light
+    for (let i = 0; i < 3; i++) {
+      const point = i === 0 ? a : i === 1 ? b : c
+      vertices[offset] = point[0]
+      vertices[offset + 1] = point[1]
+      vertices[offset + 2] = point[2]
+      colors[offset] = r
+      colors[offset + 1] = g
+      colors[offset + 2] = blue
+      offset += 3
+    }
   }
   function quad(a: Point, b: Point, c: Point, d: Point, ink: number, light = 1) {
     tri(a, b, c, ink, light)
@@ -30,10 +57,16 @@ export function parts() {
     const v = axis.clone().cross(u)
     const at = (p: Point, t: number): Point =>
       new Vector3(...p).addScaledVector(u, Math.sin(t)).addScaledVector(v, Math.cos(t)).toArray()
+    let left = at(a, 0),
+      right = at(b, 0)
     for (let i = 0; i < 6; i++) {
       const s = (i * Math.PI) / 3,
         e = s + Math.PI / 3
-      quad(at(a, s), at(a, e), at(b, e), at(b, s), ink, 0.81 + 0.23 * Math.cos(s))
+      const nextLeft = at(a, e),
+        nextRight = at(b, e)
+      quad(left, nextLeft, nextRight, right, ink, 0.81 + 0.23 * Math.cos(s))
+      left = nextLeft
+      right = nextRight
     }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, ink: number) {
@@ -50,8 +83,8 @@ export function parts() {
   }
   function finish() {
     const g = new BufferGeometry()
-    g.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-    g.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    g.setAttribute('position', new BufferAttribute(vertices.slice(0, offset), 3))
+    g.setAttribute('color', new BufferAttribute(colors.slice(0, offset), 3))
     return new Mesh(g, new MeshBasicMaterial({ side: DoubleSide, vertexColors: true }))
   }
   return { tri, quad, beam, box, finish }

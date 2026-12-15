@@ -29,6 +29,7 @@ import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import {
   follow,
+  scoutFrame,
   drift,
   takeoffFrame,
   summerFrame,
@@ -129,8 +130,7 @@ export function createBay(
     const w = Math.max(1, canvas.clientWidth)
     const h = Math.max(1, canvas.clientHeight)
     const dpr = pixelRatio(w, h, window.devicePixelRatio || 1)
-    renderer.setPixelRatio(dpr)
-    renderer.setSize(w, h, false)
+    renderer.setDrawingBufferSize(w, h, dpr)
     cut ||= camera.aspect !== w / h
     camera.aspect = w / h
     frame = shot()
@@ -150,7 +150,7 @@ export function createBay(
     aimZoom = 1
   }
 
-  function viewpoint(t: number, dt: number, snap: boolean) {
+  function viewpoint(t: number, dt: number, snap: boolean, breach: number) {
     const ease = snap || cut ? 1 : 1 - Math.exp(-dt * 3.1)
     cut = false
     const input = snap ? 1 : 1 - Math.exp(-dt * 10)
@@ -169,7 +169,7 @@ export function createBay(
               : index === isletView
                 ? isletFrame(t, camera.aspect, position, target)
                 : index === whaleView
-                  ? whaleFrame(t, camera.aspect, position, target)
+                  ? whaleFrame(t, camera.aspect, position, target, breach)
                   : index === reefView
                     ? reefFrame(t, camera.aspect, position, target)
                     : MathUtils.lerp(camera.fov, frame.fov, ease)
@@ -187,13 +187,13 @@ export function createBay(
     tailing = false
   }
 
-  function chaseCamera(f: Flight, dt: number) {
+  function chaseCamera(f: Flight, dt: number, recordedHeading?: number) {
     if (!tailing) cameraHeading = f.clock >= 5 ? f.heading : 0
     tailing = true
     const u = MathUtils.smoothstep(f.clock, 0, 2.9)
     const d = f.heading - cameraHeading
     cameraHeading += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 6.4))
-    const h = cameraHeading
+    const h = recordedHeading ?? cameraHeading
     const dx = Math.sin(h),
       dz = -Math.cos(h)
     const narrow = MathUtils.clamp((1 - camera.aspect) * 1.85, 0, 1)
@@ -222,6 +222,7 @@ export function createBay(
       fov = nextFov
     }
     if (f.returnMix) fov = returnFrame(f, camera.aspect, chase, focus, fov)
+    if (recordedHeading !== undefined) fov = scoutFrame(f, camera.aspect, chase, focus, fov)
     camera.position.copy(chase)
     look.copy(focus)
     camera.fov = takeoffFrame(f, camera.aspect, camera.position, look, fov)
@@ -237,6 +238,7 @@ export function createBay(
     snap = false,
     screenTime = -1,
     ending?: Essay['scene'],
+    recordedHeading?: number,
   ) {
     if (screenTime >= 0) savedLens ??= { fov: camera.fov, zoom: camera.zoom }
     else if (savedLens) {
@@ -255,8 +257,8 @@ export function createBay(
       camera.zoom = 1
       camera.lookAt(look)
     } else if (rig.active) rig.apply(dt)
-    else if (f.mode === 'ready') viewpoint(t, dt, snap)
-    else chaseCamera(f, dt)
+    else if (f.mode === 'ready') viewpoint(t, dt, snap, f.breach)
+    else chaseCamera(f, dt, recordedHeading)
     camera.updateProjectionMatrix()
     const light = lighting(hour)
     night = light.night

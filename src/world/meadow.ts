@@ -21,8 +21,8 @@ export function meadow(
       r = Math.sqrt(rand()) * radius * 0.924
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r
-    if (occupied.some(([u, v, d]) => Math.hypot(x - u, z - v) < d + 0.25)) continue
-    if (path.some(([u, v, d]) => Math.hypot(x - u, z - v) < d + 0.1)) continue
+    if (occupied.some(([u, v, d]) => (x - u) ** 2 + (z - v) ** 2 < (d + 0.25) ** 2)) continue
+    if (path.some(([u, v, d]) => (x - u) ** 2 + (z - v) ** 2 < (d + 0.1) ** 2)) continue
     const patch =
       0.5 + 0.23 * Math.sin(x * 0.67 + z * 0.43) + 0.16 * Math.cos(z * 1.35 - x * 0.58) + 0.11 * rand()
     const size = (0.38 + 0.54 * patch) * (town ? 0.76 : 1)

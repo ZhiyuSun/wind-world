@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#123d4a" />
+    <title>初晴海湾 · 风栖之境</title>
+    <link rel="stylesheet" href="./lookout.css" />
+  </head>
+  <body>
+    <img id="painting" src="../src/assets/first-light.jpg" alt="" />
+    <canvas aria-label="初晴海湾的实时三维画面"></canvas>
+    <aside id="notice" role="status">正在等海面亮起来…</aside>
+    <div id="panel" hidden>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 52 41" aria-hidden="true">
+            <path fill="#fa6241" d="M1 21L51 1 24 39l-5-13Z" />
+            <path fill="#a73226" d="M19 26L51 1 14 31l1-7Z" />
+            <path fill="#ffc9a7" d="M1 21L51 1 15 24Z" />
+          </svg>
+          <div>风栖之境<small>第一章　初晴海湾</small></div>
+        </div>
+        <button id="hide" title="隐藏界面 (H)，点画面恢复">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4" />
+            <circle cx="12" cy="12" r="3" /></svg
+          >净屏
+        </button>
+      </header>
+      <footer>
+        <div class="row">
+          <div class="caption"><span id="counter"></span><strong id="scene"></strong></div>
+          <div class="controls">
+            <button id="sound" aria-pressed="true" title="切换声音 (M)">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 9h4l5-4v14l-5-4H3Z" />
+                <path id="loud" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+                <path id="mute" d="M16 9l6 6m0-6-6 6" />
+              </svg>
+              <span>原声</span>
+            </button>
+            <button id="play" title="播放时点画面显示控件，空格暂停">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path id="triangle" d="M6 3l15 9L6 21Z" />
+                <path id="bars" d="M5 4h5v16H5Zm9 0h5v16h-5Z" /></svg
+              ><span>播放</span>
+            </button>
+          </div>
+        </div>
+        <div id="rail">
+          <time id="now">00:00</time>
+          <div class="track">
+            <input
+              id="time"
+              type="range"
+              aria-label="播放进度"
+              min="0"
+              max="48"
+              step=".01"
+              value="0"
+            />
+          </div>
+          <time id="duration">00:48</time>
+        </div>
+        <nav aria-label="跳至镜头"></nav>
+      </footer>
+    </div>
+    <script type="module" src="./lookout.js"></script>
+  </body>
+</html>
