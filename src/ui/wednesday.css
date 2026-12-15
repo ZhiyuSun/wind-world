@@ -1,0 +1,196 @@
+#postcard .mailButtons,
+.essayActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+}
+#postcard .mailButtons button {
+  margin: 0;
+  padding-inline: 18px;
+}
+#postcard #putLetter:has(+ #toPost:not([hidden])),
+#essay.reverse #turnPage {
+  color: #375764;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  padding-inline: 3px;
+}
+#essay {
+  color: #2e4b5a;
+  background: #fdf6dc;
+  color-scheme: light;
+  border: 0;
+  border-radius: 3px 9px 6px 3px;
+  width: min(486px, 92vw);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  box-shadow:
+    0 5px 0 -2px #d3bd93,
+    0 8px 0 -4px #fffbe3,
+    0 20px 75px #0b263577;
+  font:
+    500 clamp(16px, 2.5vw, 19px)/1.72 'Kaiti SC',
+    'STKaiti',
+    'KaiTi',
+    'Songti SC',
+    serif;
+  user-select: text;
+}
+#essay::backdrop {
+  background: #06273e79;
+  backdrop-filter: blur(4px);
+}
+#essay article {
+  padding: 16px clamp(22px, 6vw, 40px) 25px;
+  background:
+    linear-gradient(90deg, transparent 49.4%, #c6a96c29 50%, #ffffff85 50.4%, transparent 52%),
+    linear-gradient(0deg, transparent 49.4%, #ccb7812e 50%, #fff9dd59 50.4%, transparent 52%),
+    radial-gradient(ellipse at 73% 35%, #fffdf3, #fff7de 72%, #f3e8cc);
+}
+.schoolHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 3px double #a84b395e;
+  color: #985341;
+  letter-spacing: 0.18em;
+  font: 600 12px system-ui;
+}
+#closeEssay {
+  margin-right: -9px;
+  width: 40px;
+  height: 40px;
+}
+#essay button:focus-visible {
+  outline-color: #985341;
+}
+#essayTitle {
+  font-size: 1.38em;
+  letter-spacing: 0.18em;
+  text-align: center;
+  margin: 0.55em 0 0.72em;
+}
+#squares {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  font-size: clamp(19px, 5.6vw, 25px);
+  gap: 6px 0;
+}
+#squares span {
+  display: grid;
+  place-items: center;
+  position: relative;
+  border: 1px solid #96b1ab;
+  margin-right: -1px;
+  aspect-ratio: 1;
+  line-height: 1;
+  background:
+    linear-gradient(90deg, transparent 49%, #75989021 50%, transparent 51%),
+    linear-gradient(transparent 49%, #75989021 50%, transparent 51%);
+}
+#squares span:nth-child(3)::before,
+#squares span:nth-child(3)::after {
+  content: '';
+  position: absolute;
+  width: 318%;
+  height: 106%;
+  left: -11%;
+  top: -8%;
+  border: 2px solid #ba422b;
+  border-radius: 51% 46% 55% 43%;
+  transform: rotate(-4deg);
+  z-index: 1;
+}
+#squares span:nth-child(3)::after {
+  transform: rotate(-1deg);
+  opacity: 0.46;
+  border-width: 1px;
+}
+#squares i {
+  position: absolute;
+  left: 77%;
+  top: 82%;
+  color: #1c5673;
+  font: inherit;
+  font-size: 0.71em;
+  transform: rotate(-14deg);
+}
+#essay .teacherNote {
+  text-align: right;
+  font-size: 0.94em;
+  color: #b04230;
+  transform: rotate(-2deg);
+  margin: 0.7em 0 0.65em;
+}
+#essay .pencilNote {
+  margin: 0.68em 0;
+}
+#essay .seaside {
+  display: block;
+  width: 100%;
+  margin: 0.6em 0 1em;
+}
+#ownLine {
+  position: relative;
+  margin: 1.5em 1px 1em;
+  padding: 0.74em 0.95em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #184d69;
+  background: repeating-linear-gradient(#fffef1 0 calc(1.72em - 1px), #aec5c8 1.72em) 0 0.65em;
+  box-shadow: 0 2px 6px #7554282e;
+  transform: rotate(-1deg);
+}
+#ownLine:before {
+  content: '';
+  position: absolute;
+  left: 30%;
+  top: -9px;
+  width: 42%;
+  height: 20px;
+  transform: rotate(3deg);
+  background: repeating-linear-gradient(120deg, #e7d8a1a6 0 4px, #ead8a09e 4px 7px);
+}
+.essayActions button {
+  padding: 12px 22px;
+  border-radius: 28px;
+  background: #174c5c;
+  color: #fff8e8;
+  font: 500 14px/1.4 system-ui;
+  letter-spacing: 0.08em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #essay[open] article {
+    animation: spread 0.38s ease-out;
+  }
+  #essay.reverse article {
+    animation: pageTurn 0.35s ease-out;
+  }
+  @keyframes spread {
+    from {
+      transform: perspective(750px) rotateX(12deg) scale(0.93);
+      opacity: 0.5;
+    }
+  }
+  @keyframes pageTurn {
+    from {
+      transform: perspective(800px) rotateY(-34deg);
+      opacity: 0.5;
+    }
+  }
+}
+@media (max-width: 400px) {
+  #postcard .mailButtons {
+    gap: 8px;
+  }
+  #postcard .mailButtons button,
+  .essayActions button {
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    padding-inline: 13px;
+  }
+}

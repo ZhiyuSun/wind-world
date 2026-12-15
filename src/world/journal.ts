@@ -20,6 +20,12 @@ export const pages = {
     '我在玻璃上敲了两下。隔了一小会儿，里面也敲了两下。值夜簿上，我的名字叫「红纸飞机」。',
     'M11 30V16a9 9 0 0 1 18 0v14M8 30h24M11 16h18M20 7v9M14 22l12-3-5 8-2-4Z',
   ],
+  wednesday: [
+    '星期三的下午',
+    '来信',
+    '我认出了那道红圈。纸翻过来，背面有一句我写过的话。',
+    'M10 8h19v24H10Z M14 13h10m-10 5h11m-11 5h6 M18 11q-6 2-2 5t6-2q0-4-5-3 M21 27l13-6-5 11-3-4Z M26 28l8-7',
+  ],
   white: [
     '白色纸飞机',
     '奇遇',
@@ -133,6 +139,7 @@ export function reached(f: Flight, id: Page) {
       return f.departed && f.clock >= 2.8
     case 'pier':
       return f.sawPier
+    case 'wednesday':
     case 'keeper':
       return false // A deliberate response at the sill, never a proximity award.
     case 'white':
@@ -232,13 +239,13 @@ export function createJournal(storage: Pick<Storage, 'getItem' | 'setItem'>) {
     reload,
     save,
     pending,
-    answer(capture: () => string | undefined) {
-      const previous = records.get('keeper') ?? read('keeper')
+    answer(capture: () => string | undefined, id: 'keeper' | 'wednesday' = 'keeper') {
+      const previous = records.get(id) ?? read(id)
       if (previous) {
-        records.set('keeper', previous)
+        records.set(id, previous)
         return false
       }
-      save({ id: 'keeper', time: Date.now(), note: '', photo: capture() })
+      save({ id, time: Date.now(), note: '', photo: capture() })
       return true
     },
     collect(f: Flight, capture: () => string | undefined) {

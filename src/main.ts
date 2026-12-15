@@ -34,7 +34,9 @@ import {
   navigate,
   type Course,
 } from './world/flight.ts'
-import { writeLetter, parseLetter, type Letter } from './world/letters.ts'
+import { exerciseBook } from './ui/wednesday.ts'
+import { previousPage, withReply } from './world/wednesday.ts'
+import { returnLetter, parseLetter, type Letter } from './world/letters.ts'
 import { journalUI } from './ui/journal.ts'
 import { pilotInput } from './ui/pilot.ts'
 import { createSound } from './audio/surf.ts'
@@ -54,6 +56,7 @@ const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const journal = journalUI(canvas, on)
 const story = unsentUI()
+const essay = exerciseBook()
 const mail = unsent({
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
@@ -118,7 +121,8 @@ const time = timePanel(on, () => {
   bay?.setHour(time.clock.hour)
   request()
 })
-const reading = () => logbook.open || postcard.open || journal.dialog.open || story.dialog.open
+const reading = () =>
+  logbook.open || postcard.open || journal.dialog.open || story.dialog.open || essay.dialog.open
 const pausedNow = () => paused || reading()
 let bay: ReturnType<typeof createBay> | undefined
 let doorstep = locationView === 'bakery'
@@ -139,10 +143,54 @@ const letterKey = 'wind-world.bay.letter.v2'
 const reply = get<HTMLTextAreaElement>('reply')
 const replyBox = get<HTMLDetailsElement>('replyBox')
 let letter: Letter | undefined
+let temporaryLetter = false
+function syncLetter() {
+  if (temporaryLetter) return
+  try {
+    const current = parseLetter(localStorage.getItem(letterKey))
+    if (current) {
+      letter = current
+      setLetter()
+    }
+  } catch {
+    // Keep a working in-memory copy if the browser disables storage mid-flight.
+  }
+}
+function updatePaper() {
+  get('unfold').hidden = flying() || shot !== 0 || !letter || !previousPage(letter)
+  bay?.showSquares(journal.unfolded())
+}
+function updateReply() {
+  const canReturn = !!reply.value.trim() || (!!letter && !letter.reply && !!previousPage(letter))
+  get('toPost').hidden = !canReturn
+  get('putLetter').textContent = canReturn && flying() ? '收好，继续飞' : '收好这封信'
+}
+function openEssay() {
+  if (reading() || !letter) return
+  const page = previousPage(letter)
+  if (!page) return
+  time.close()
+  clearControls()
+  sound.wind(0, 0)
+  sound.paper()
+  get('paperFlight').textContent = flying() ? '折好，继续飞' : '折好，去海边飞'
+  essay.open(page)
+  last = 0
+}
+function returnToPost() {
+  time.close()
+  if (world.classList.contains('quiet')) hide()
+  visit(0)
+  bay?.draw(elapsed, 0, flight, true)
+  last = 0
+  request()
+}
 function storeLetter() {
   try {
     localStorage.setItem(letterKey, JSON.stringify(letter))
+    temporaryLetter = false
   } catch {
+    temporaryLetter = true
     get('privacy').textContent = '当前无法保存到本机，关闭网页后将丢失。'
     notice('本次回信只在页面打开期间保留。')
   }
@@ -203,6 +251,7 @@ function morningLabel() {
   get('morningClock').textContent = clockLabel(beforeOpening(together))
 }
 function refreshStory() {
+  updatePaper()
   refreshWindow()
   morningLabel()
   bay?.setLetterPlace(mail.place)
@@ -277,10 +326,12 @@ function setLetter() {
   get('letter').hidden = false
   world.classList.add('hasLetter')
   bay?.light(true)
+  updatePaper()
 }
 
 function readLetter() {
-  if (!delivered || postcard.open) return
+  if (!delivered || reading()) return
+  syncLetter()
   time.close()
   clearControls()
   if (world.classList.contains('quiet')) hide()
@@ -297,6 +348,7 @@ function readLetter() {
   reply.value = letter?.reply ?? ''
   replyBox.hidden = !letter
   replyBox.open = false
+  updateReply()
   sound.wind(0, 0)
   postcard.showModal()
   postcard.scrollTop = 0
@@ -506,7 +558,8 @@ function tick(dt: number) {
   } else handoff.classList.remove('show')
   if (homecoming !== flight.homecoming) {
     sound.chime(3)
-    letter = writeLetter(flight, letter?.reply)
+    syncLetter()
+    letter = returnLetter(flight, letter)
     setLetter()
     storeLetter()
     if (visible && flight.course === 'bay') readLetter()
@@ -715,6 +768,12 @@ const actions: Record<string, () => void> = {
     last = 0
   },
   revisit() {
+    if (journal.atPost()) {
+      journal.dialog.close()
+      if (letter && previousPage(letter)) openEssay()
+      else notice('在灯塔的信里留下一句回信，就能再展开作文。')
+      return
+    }
     if (journal.atWindow()) {
       journal.dialog.close()
       visitWindow()
@@ -757,6 +816,23 @@ const actions: Record<string, () => void> = {
     else story.dialog.close()
   },
   letter: readLetter,
+  unfold: openEssay,
+  closeEssay: () => essay.dialog.close(),
+  turnPage() {
+    sound.paper()
+    if (!essay.turn() || journal.unfolded()) return
+    bay?.showSquares(true)
+    bay?.draw(elapsed, 0, flight, true)
+    journal.answer('wednesday')
+    updatePaper()
+  },
+  paperFlight() {
+    essay.dialog.close()
+    sound.paper()
+    if (flying()) return
+    returnToPost()
+    launch()
+  },
   arch: () => choose('arch'),
   sky: () => choose('sky'),
   ocean: () => choose('ocean'),
@@ -825,18 +901,35 @@ function controls() {
       },
       { signal: on },
     )
+  reply.addEventListener('input', updateReply, { signal: on })
   get('mailForm').addEventListener(
     'submit',
-    () => {
+    (event) => {
       if (!letter) return
-      letter.reply = reply.value.trim()
-      storeLetter()
+      const saved = letter.reply
+      syncLetter()
+      if (reply.value.trim() !== saved && letter) {
+        letter = withReply(letter, reply.value, journal.answered())
+        storeLetter()
+        updatePaper()
+      }
+      if (event.submitter === get('toPost')) {
+        event.preventDefault()
+        postcard.close()
+        returnToPost()
+        notice(temporaryLetter ? '回信仅本次有效。点红纸飞机展开作文。' : '点一下红纸飞机，展开作文。')
+      } else if (!temporaryLetter && reply.value.trim() && reply.value.trim() !== saved)
+        notice('回信收好了。下次回海风邮局，记得展开作文。')
     },
     { signal: on },
   )
   window.addEventListener(
     'storage',
     (event) => {
+      if (event.key === letterKey && !reading()) {
+        syncLetter()
+        request()
+      }
       if (reading() || !mail.changed(event.key)) return
       mail.load()
       refreshStory()
@@ -844,10 +937,11 @@ function controls() {
     },
     { signal: on },
   )
-  for (const dialog of [postcard, journal.dialog, story.dialog, logbook])
+  for (const dialog of [postcard, journal.dialog, story.dialog, logbook, essay.dialog])
     dialog.addEventListener(
       'close',
       () => {
+        if (!reading()) syncLetter()
         mail.load()
         refreshStory()
         last = 0
@@ -879,6 +973,7 @@ function controls() {
     KeyV: 'homeward',
     KeyN: 'morning',
     KeyK: 'keeper',
+    KeyE: 'unfold',
     Digit1: 'sky',
     Digit2: 'ocean',
     Digit3: 'bayRoute',
@@ -1010,6 +1105,8 @@ function controls() {
         Math.hypot(down.clientX - e.clientX, down.clientY - e.clientY) < 5
       ) {
         if (world.classList.contains('quiet')) hide()
+        else if (!get('unfold').hidden && !bay?.rig.active && bay?.hitPaper(e.offsetX, e.offsetY))
+          openEssay()
         else if (!flying() && byWindow && !bay?.rig.active && bay?.hitWindow(e.offsetX, e.offsetY))
           readLog()
         else if (

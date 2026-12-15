@@ -143,8 +143,30 @@ function ribbon(side: number) {
   }
   return { mesh, update }
 }
+// Cross the broad outer fold just behind the teacher's red circle. Interpolate
+// its three vertices so the crayon marks stay flush even at a steep bank.
+function timetable() {
+  const { quad, finish } = parts()
+  const point = (u: number, v: number): Point => [
+    -0.55 - 0.47 * u - 1.09 * v,
+    0.065 + 0.134 * u + 0.224 * v,
+    0.79 - 0.41 * u + 0.5 * v,
+  ]
+  const tile = (v: number, ink: number) =>
+    quad(point(0.05, v), point(0.39, v), point(0.39, v + 0.215), point(0.05, v + 0.215), ink)
+  tile(0.06, 0x1587bf)
+  tile(0.33, 0x9fe7fa)
+  const paper = finish()
+  paper.name = '海和天'
+  paper.userData.emissive = true
+  paper.visible = false
+  return paper
+}
+
 export function createGlider() {
   const plane = foldedPaper()
+  const squares = timetable()
+  plane.add(squares)
   const white = whitePaper()
   white.name = '白色纸飞机'
   const companion = new Group()
@@ -156,6 +178,7 @@ export function createGlider() {
   return {
     group,
     plane,
+    squares,
     update(f: Flight, t: number, night = 0) {
       const idle = f.mode === 'ready'
       const pressure = Math.min(

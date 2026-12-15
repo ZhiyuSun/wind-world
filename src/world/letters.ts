@@ -1,8 +1,11 @@
+import { previousPage, readEssay, sceneOf, validScene, type Essay } from './wednesday.ts'
 import type { Flight } from './flight.ts'
 
 export interface Letter {
   paragraphs: string[]
   reply: string
+  scene?: Essay['scene']
+  essay?: Essay
 }
 
 export function writeLetter(f: Flight, reply = ''): Letter {
@@ -60,7 +63,21 @@ export function writeLetter(f: Flight, reply = ''): Letter {
   const end = reply
     ? '这回作文写完啦。最后一句我写的是“那天下午，我等到了长大以后的我”。'
     : '后来，你有没有把哪一个星期三的下午留给自己？我空了两行，等你告诉我。'
-  return { paragraphs: [first, page, memory, end], reply: '' }
+  return { paragraphs: [first, page, memory, end], reply: '', scene: sceneOf(f) }
+}
+
+export function returnLetter(f: Flight, last?: Letter): Letter {
+  const next = writeLetter(f, last?.reply)
+  const page = last && previousPage(last)
+  if (page) {
+    next.essay = page
+    if (!last?.reply) {
+      next.paragraphs[0] = '上次贴在纸背面的那句话还在。透明胶有一角翘起来了，我刚用指甲把它刮平。'
+      next.paragraphs[1] = '今天老师把作文发回来了。她在星期三下面又画了一道线，这回用的是蓝笔。'
+      next.paragraphs[3] = '我又空了两行。你有空的时候，往下写就行。'
+    }
+  }
+  return next
 }
 
 export function parseLetter(data: string | null): Letter | undefined {
@@ -72,8 +89,13 @@ export function parseLetter(data: string | null): Letter | undefined {
       v.paragraphs.length === 4 &&
       v.paragraphs.every((p: unknown) => typeof p === 'string') &&
       typeof v.reply === 'string'
-    )
-      return { paragraphs: v.paragraphs, reply: v.reply.slice(0, 60) }
+    ) {
+      const letter: Letter = { paragraphs: v.paragraphs, reply: v.reply.slice(0, 60) }
+      if (validScene(v.scene)) letter.scene = v.scene
+      const page = readEssay(v.essay)
+      if (page) letter.essay = page
+      return letter
+    }
   } catch {
     /* A damaged save should never prevent flight. */
   }

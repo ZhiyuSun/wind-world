@@ -109,6 +109,10 @@
               <b id="launchText">乘风起飞</b>
               <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
             </button>
+            <button id="unfold" title="展开作文 · E" aria-haspopup="dialog" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h5" /></svg>
+              展开作文
+            </button>
             <button id="morning" title="到面包店等开门 · N" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18h20M6 15a6 6 0 0 1 12 0M12 2v3M3 6l2 2M21 6l-2 2M8 21h8M1 13h2m18 0h2"/></svg>
               <b id="morningLabel">等开门</b><small id="morningClock"></small>
@@ -327,10 +331,56 @@
               aria-label="给小时候的我回一句"
               placeholder="我想告诉你……"
             ></textarea>
-            <div id="privacy">收好信后，仅在本机保留。下次回航时拆开。</div>
+            <div id="privacy">收好信后，回海风邮局展开作文。只在本机保留最近一句。</div>
           </details>
-          <button>收好这封信</button>
+          <div class="mailButtons">
+            <button id="putLetter" value="keep">收好这封信</button>
+            <button id="toPost" value="post" hidden>收好，回海风邮局</button>
+          </div>
         </form>
+      </dialog>
+      <dialog id="essay" aria-labelledby="essayTitle">
+        <article>
+          <div class="schoolHead">
+            <span>初晴小学　／　作文簿</span>
+            <button id="closeEssay" aria-label="合上作文" title="合上作文 · Esc">
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+          <h2 id="essayTitle">长大以后</h2>
+          <div id="frontPage">
+            <div class="squares" id="squares"></div>
+            <p class="teacherNote">大人这天不用上班吗？</p>
+            <p class="pencilNote">老师，我问到啦。<br />我把回信贴在背面了。</p>
+          </div>
+          <div id="backPage" hidden>
+            <blockquote id="ownLine" dir="auto"></blockquote>
+            <p class="pencilNote" id="childLine"></p>
+            <p class="pencilNote">我在课表上把星期三下午的两格涂成了蓝色。<br />一格是海，一格是天。</p>
+          </div>
+          <svg class="seaside" viewBox="0 0 414 100" aria-hidden="true" stroke="#335e73" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path d="M2 64 Q81 62 147 65 T274 64 T412 64 L412 94 Q250 99 3 96Z" fill="#b5d6da" opacity=".66" stroke="none"/>
+            <path d="M3 64q22-2 46 0m17 0q78-1 119 1m29-1q50 1 78-1m48 1h71M8 75h51m9-2h9m-37 9h52m24-10h19m12 3h44m85 5h42m-29-9h32m58 19h29" opacity=".7"/>
+            <circle cx="262" cy="50" r="11" fill="#f8bb61" stroke="none"/>
+            <path d="M251 69h23m-28 4h25m-15 4h18m-13 5h7" stroke="#eea240" stroke-width="2"/>
+            <path d="M13 66Q29 50 46 54L71 48 92 60 109 67Z" fill="#8fa587"/>
+            <path d="m44 54 5-30h11l4 30m-22 0h24M45 24h18v-4H45zM49 20V11h11v9M46 11l8-7 9 7Z" fill="#fffaea"/>
+            <path d="m46 11 8-7 9 7Zm1 23h14l1 6H46Z" fill="#d85b40"/>
+            <path d="M54 3v-2m0 15v-3M33 57l1-10h8v9m-11-9 7-7 7 7M19 56l8-12 4 9m33 3 6-11h14v12m-19-12 10-8 11 8" />
+            <path d="M393 96 368 83l-34-2-19 15" fill="#9db08c"/>
+            <path d="M353 83l-3-20-5-11 9-4 7 14 3 20m-16-27-10-6-7-11m26 17 12-8 7-14" stroke-width="2"/>
+            <path d="M346 40q-5 4 0 9l6 1 4-5-3-6z" fill="#5b6659"/>
+            <path d="m346 51 9-2 5 13-11 3Z" fill="#cb4c35"/>
+            <path d="M370 27Q307-5 230 28T104 36" stroke-dasharray="3 6" stroke="#a57151"/>
+            <g transform="translate(163 15) rotate(-8)"><path d="M0 0 41 19 16 15 7 22Z" fill="#e55436"/><path d="M7 22 10 10 41 19" stroke="#9a4235"/></g>
+            <g id="drawingPair" transform="translate(120 28) rotate(5)"><path d="M0 0 35 14 13 13 5 17Z" fill="#fffefa"/><path d="M5 17 8 8 35 14M7 4l12 5" stroke="#729cb1"/></g>
+            <path d="M214 44q5-5 10 0 3-5 8-4M103 21q4-3 7 0 3-4 7-4"/>
+          </svg>
+          <div class="essayActions">
+            <button id="turnPage">翻到背面</button>
+            <button id="paperFlight" hidden>折好，去海边飞</button>
+          </div>
+        </article>
       </dialog>
       <p id="notice" role="status"></p>
       <noscript>请启用 JavaScript，进入初晴海湾。</noscript>

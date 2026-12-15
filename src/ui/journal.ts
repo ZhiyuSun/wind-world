@@ -68,9 +68,10 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     photo.alt = selected?.photo ? name + '的飞行照片' : '初晴海湾的云'
     seal.innerHTML = stamp(selected?.id ?? 'departure')
     const atSill = selected?.id === 'keeper'
-    byId('revisit').hidden = !atSill && selected?.id !== 'islet' && selected?.id !== 'chime'
-    byId('revisit').classList.toggle('toTower', atSill)
-    byId('revisit').textContent = atSill ? '回灯塔' : islandAction
+    const atPost = selected?.id === 'wednesday'
+    byId('revisit').hidden = !atPost && !atSill && selected?.id !== 'islet' && selected?.id !== 'chime'
+    byId('revisit').classList.toggle('toTower', atSill || atPost)
+    byId('revisit').textContent = atPost ? '看作文' : atSill ? '回灯塔' : islandAction
     note.hidden = !selected
     note.value = selected?.note ?? ''
     for (const [j, b] of Array.from(list.children).entries())
@@ -129,10 +130,12 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
   return {
     dialog,
     open,
+    unfolded: () => journal.records.has('wednesday'),
+    atPost: () => selected?.id === 'wednesday',
     atWindow: () => selected?.id === 'keeper',
     answered: () => journal.records.has('keeper'),
-    answer() {
-      if (journal.answer(capture)) {
+    answer(id: 'keeper' | 'wednesday' = 'keeper') {
+      if (journal.answer(capture, id)) {
         trigger.classList.add('fresh')
         trigger.setAttribute('aria-label', '风行手记，有新记录')
       }

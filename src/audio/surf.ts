@@ -66,6 +66,7 @@ function buildSurf() {
     ctx,
     master,
     wind,
+    noise,
     kitchen: kitchen(ctx, master, noise),
     evening: createEvening(ctx, master),
   }
@@ -100,6 +101,23 @@ export function createSound() {
     },
     evening(hour: number) {
       if (enabled && !document.hidden) surf?.evening(hour)
+    },
+    paper() {
+      if (!surf || !enabled || document.hidden) return
+      const { ctx, master, noise } = surf
+      for (const [offset, pitch, level] of [[0, 2600, 0.075], [0.13, 1480, 0.05]]) {
+        const rustle = ctx.createBufferSource(), band = ctx.createBiquadFilter(), env = ctx.createGain()
+        const t = ctx.currentTime + offset
+        rustle.buffer = noise
+        band.type = 'bandpass'
+        band.frequency.setValueAtTime(pitch, t)
+        band.frequency.exponentialRampToValueAtTime(pitch * 0.42, t + 0.23)
+        env.gain.setValueAtTime(0, t)
+        env.gain.linearRampToValueAtTime(level, t + 0.045)
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 0.28)
+        rustle.connect(band).connect(env).connect(master)
+        rustle.start(t, offset, 0.29)
+      }
     },
     knock(inside: boolean) {
       if (!surf || !enabled || document.hidden) return

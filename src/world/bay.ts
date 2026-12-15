@@ -286,6 +286,21 @@ export function createBay(
       answered = known
       flash = pulse
     },
+    showSquares(value: boolean) {
+      glider.squares.visible = value
+    },
+    hitPaper(x: number, y: number) {
+      const center = glider.plane.position.clone().project(camera)
+      const w = canvas.clientWidth,
+        h = canvas.clientHeight
+      const radius = Math.max(
+        25,
+        (h * camera.zoom * 0.78) /
+          (Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(glider.plane.position)),
+      )
+      return center.z > 0 && center.z < 1 &&
+        Math.hypot(x - (center.x + 1) * w * 0.5, y - (1 - center.y) * h * 0.5) < radius
+    },
     seesWindow: (f: Flight) => seesKeeper(f, camera, night),
     hitWindow(x: number, y: number) {
       const center = sill.clone().project(camera)
