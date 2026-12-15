@@ -258,7 +258,7 @@ export function createFlock() {
   })
   return {
     group,
-    update(t: number, f: Flight, eye: Vector3) {
+    update(t: number, f: Flight, eye: Vector3, lift = 1) {
       flock.forEach(({ bird, a, b }, i) => {
         const beat = 0.142 + 0.355 * Math.max(0, Math.sin(t * 1.1 + i))
         a.rotation.x = beat * Math.sin(t * 4.67 + i * 1.75)
@@ -268,14 +268,16 @@ export function createFlock() {
           const x = centerX(col, eye.x),
             z = centerZ(col, eye.z)
           const distance = Math.hypot(eye.x - x, eye.z - z)
-          bird.visible = distance < 137 && eye.y < 139
+          bird.visible = lift > 0 && distance < 137 && eye.y < 139
           if (!bird.visible) return
           const k = i % 6
           const angle = 0.55 * t + i * 2.4 + 0.28 * Math.sin(0.4 * t + i)
           const radius = 7 + 1.61 * k + Math.sin(0.22 * t + i)
           const y = 11 + 5 * k + 6.9 * Math.sin(0.27 * t + 1.4 * i)
           bird.position.set(x + radius * Math.sin(angle), y, z + radius * Math.cos(angle))
-          bird.scale.setScalar((0.93 + 0.16 * (k % 3)) * (1 - MathUtils.smoothstep(distance, 85, 137)))
+          bird.scale.setScalar(
+            lift * (0.93 + 0.16 * (k % 3)) * (1 - MathUtils.smoothstep(distance, 85, 137)),
+          )
           bird.rotation.set(-0.34, Math.PI + angle, -0.17 * Math.cos(0.27 * t + 1.4 * i), 'YXZ')
           a.rotation.x = 0.12 + 0.041 * Math.sin(i + t * 2)
           b.rotation.x = -a.rotation.x

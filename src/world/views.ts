@@ -1,9 +1,10 @@
+import { moorings, vesselX } from './fleet.ts'
 import { departure } from './epilogue.ts'
 import { shotAt, shotTime, shotSeconds } from './prelude.ts'
 import { azimuth, sill } from './keeper.ts'
 import { pierBell } from './pier.ts'
 import { hullX, hullZ, passage, returnHour } from './homeward.ts'
-import { seat, bench, passOffset } from './bench.ts'
+import { seat, bench, passOffset, harbourOrigin } from './bench.ts'
 import type { Flight } from './flight.ts'
 import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import { Vector3, MathUtils, type PerspectiveCamera } from 'three'
@@ -167,7 +168,10 @@ export function whaleFrame(t: number, aspect: number, eye: Vector3, target: Vect
     eye.y += 1.4 * rise
     target.y += 5.1 * rise
   }
-  return 43 + narrow * 16
+  // A laptop crop can lose the far flipper before the portrait orbit
+  // takes over. Widen the preview only in that intermediate range.
+  const margin = scouting ? Math.max(0, 5 - 22 * Math.abs(aspect - 1.51)) : 0
+  return 43 + narrow * 16 + margin
 }
 
 export function reefFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
@@ -412,6 +416,17 @@ export function pierFrame(
   return fov + blend * 4
 }
 
+// The moon sits to the right of the rotating lamp. Move towards shore
+// without crossing the tower's silhouette, even in a portrait crop.
+export function nightFrame(seconds: number, aspect: number, eye: Vector3, target: Vector3) {
+  const n = MathUtils.clamp((1.46 - aspect) * 1.08, 0, 1)
+  const { x, z } = harbourOrigin
+  const u = seconds / 4
+  eye.set(x + 19 - 6 * u - 11 * n, 7.5 + 3.4 * u, z + 62 - 11 * u + 6 * n)
+  target.set(x + 14 - 3 * u - 8 * n, 12.2 + 2.4 * u, z)
+  return 37 + n * 15
+}
+
 // Four three-bar takes. Cut on a downbeat rather than sweeping through the
 // buildings. The last lens lands on the actual post office takeoff mark.
 export function summerFrame(
@@ -443,8 +458,8 @@ export function summerFrame(
     }
     case 1: {
       const angle = -0.29 + sweep * 0.51
-      const radius = 3.03 - 0.77 * sweep + n * 1.76
-      target.set(bench.x, seat.y + 0.34, bench.z)
+      const radius = 2.48 - 0.72 * sweep + n * 1.18
+      target.set(bench.x - 0.05, seat.y + 0.23, bench.z + 0.08)
       eye.set(
         bench.x + radius * Math.sin(angle),
         seat.y + 1.06 - 0.26 * sweep + 0.25 * n,
@@ -533,11 +548,16 @@ export function closingFrame(t: number, aspect: number, eye: Vector3, target: Ve
 // takes priority and the pilot keeps the usual follow distance.
 export function scoutFrame(f: Flight, aspect: number, eye: Vector3, target: Vector3, fov: number) {
   const narrow = MathUtils.clamp((1.55 - aspect) / 0.94, 0, 1)
-  if (f.y > 94 && narrow) {
+  // Keep the whole formation on a laptop. As the frame narrows further,
+  // let the balloons pass out of shot and stay with the mailship.
+  const skyCrop = MathUtils.clamp((1.41 - aspect) / 0.8, 0, 1)
+  if (f.y > 94 && aspect < 1.83) {
     // Circle behind the paper to keep the envelope on the ship in view.
-    const blend = narrow * MathUtils.smootherstep(f.clock, 12, 19.5)
-    const shipX = excursions.sky.x - 8 + 3 * Math.cos(0.17 * f.clock)
-    const angle = Math.atan2(shipX - f.x, f.z - excursions.sky.z + 65)
+    const approach = MathUtils.smootherstep(f.clock, 12, 19.5)
+    const blend = skyCrop * approach
+    const margin = Math.min(16, 31 * (1.83 - aspect)) * MathUtils.smoothstep(aspect, 1.03, 1.36)
+    const shipX = excursions.sky.x + vesselX(f.clock, 0)
+    const angle = Math.atan2(shipX - f.x, f.z - excursions.sky.z - moorings[0][2])
     const back = 11.4 + (4 + 14 * Math.max(0, 0.65 / aspect - 1)) * blend
     // Raise the sight line as the gondola crosses the wing. Moving just
     // the aim point would move both subjects together on screen.
@@ -547,7 +567,7 @@ export function scoutFrame(f: Flight, aspect: number, eye: Vector3, target: Vect
     eye.z += (f.z + back * Math.cos(angle) - eye.z) * blend
     target.x += (f.x + 3 * Math.sin(angle) - target.x) * blend
     target.z += (f.z - 3 * Math.cos(angle) - target.z) * blend
-    return fov + (9 + 15 * Math.max(0, 0.65 / aspect - 1)) * blend
+    return fov + margin * approach + (9 + 15 * Math.max(0, 0.65 / aspect - 1)) * blend
   }
   const away = MathUtils.smootherstep(f.clock, 16.55, 24.55)
   if (!away || f.companion.phase === 'waiting') return fov

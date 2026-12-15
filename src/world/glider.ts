@@ -214,7 +214,7 @@ export function createGlider() {
     plane,
     squares,
     illuminate,
-    update(f: Flight, t: number, night = 0, replyAge = -1) {
+    update(f: Flight, t: number, night = 0, replyAge = -1, trailStrength = 1) {
       const idle = f.mode === 'ready'
       const angle = idle && replyAge > 0 && replyAge < 2.6
         ? 0.32 * MathUtils.smoothstep(replyAge, 0, 0.85) * (1 - MathUtils.smoothstep(replyAge, 0.85, 2.6))
@@ -245,8 +245,9 @@ export function createGlider() {
       )
       plane.updateMatrixWorld()
       for (const trail of trails) {
-        trail.mesh.visible = !idle && near < 0.52
-        trail.update(f.clock, plane, pressure)
+        trail.mesh.visible = !idle && near < 0.52 && trailStrength > 0
+        if (trail.mesh.visible) trail.update(f.clock, plane, pressure)
+        trail.mesh.material.opacity *= trailStrength
       }
 
       const c = f.companion
@@ -260,9 +261,9 @@ export function createGlider() {
       white.rotation.set(c.pitch, -c.heading, c.bank, 'YXZ')
       white.updateMatrixWorld()
       for (const trail of wisps) {
-        trail.mesh.visible = !idle
-        if (!idle) trail.update(c.age, white, 0)
-        trail.mesh.material.opacity *= fade * 0.7
+        trail.mesh.visible = !idle && trailStrength > 0
+        if (trail.mesh.visible) trail.update(c.age, white, 0)
+        trail.mesh.material.opacity *= fade * 0.7 * trailStrength
       }
     },
   }

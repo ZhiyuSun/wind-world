@@ -43,7 +43,7 @@ test('continuous play, seeking backwards and jumping directly agree on physics a
 
 test('the gate, ascent and wing answer are actual flight events and the final pullback never teleports', () => {
   const run = scoutFlight()
-  assert.ok(depth(run(14).pilot) > 18)
+  assert.ok(depth(run(16).pilot) > 18)
   assert.ok(run(19.5).pilot.passed)
   assert.ok(run(26).pilot.y < 85)
   assert.ok(run(33.7).pilot.balloons)
@@ -63,16 +63,16 @@ test('the whale nose clears the top and the mailship stays in frame in both orie
   const v = new Vector3(),
     eye = new Vector3(),
     target = new Vector3()
-  for (const aspect of [16 / 9, 1, 390 / 844, 360 / 880]) {
+  for (const aspect of [16 / 9, 16 / 10, 1.5, 4 / 3, 1, 390 / 844, 360 / 880]) {
     const camera = new PerspectiveCamera(44, aspect, 0.1, 500)
     const sample = scoutFlight()
     for (const key of ['whale', 'sky']) {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i <= 60; i++) {
         const {
           pilot: f,
           worldTime: t,
-          heading: h,
-        } = sample(key === 'whale' ? 20 + i / 10 : 29 + i / 12)
+          shot: { heading: h },
+        } = sample(key === 'whale' ? Math.min(25.999, 20 + i / 10) : Math.min(33.999, 29 + i / 12))
         let mesh
         if (key === 'whale') {
           camera.fov = whaleFrame(t, aspect, eye, target, f.breach)
@@ -110,6 +110,15 @@ test('the whale nose clears the top and the mailship stays in frame in both orie
         camera.updateMatrixWorld()
         camera.updateProjectionMatrix()
         const wing = v.set(f.x, f.y, f.z).project(camera).y
+        if (key === 'sky' && aspect >= 4 / 3) {
+          for (const balloon of sky.children.slice(1)) {
+            const p = balloon.geometry.attributes.position
+            for (let j = 0; j < p.count; j += 7) {
+              v.fromBufferAttribute(p, j).applyMatrix4(balloon.matrixWorld).project(camera)
+              assert.ok(Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.98, 'balloon cropped at ' + t)
+            }
+          }
+        }
         const pos = mesh.geometry.attributes.position
         for (let j = 0; j < pos.count; j += 7) {
           v.fromBufferAttribute(pos, j).applyMatrix4(mesh.matrixWorld)

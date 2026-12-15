@@ -1,13 +1,15 @@
 // A private pilot runs only in the shot viewer. Keep the full flight model
 // (including the pier, the updraft and the white wing's response to Shift).
+import { MathUtils } from 'three'
 import { createFlight, enterFlight, launchNear, advanceFlight, navigate } from './flight.ts'
 import { preludeSeconds } from './prelude.ts'
 
 export const scenes = [
-  { start: 0, key: 'sail', title: '晨帆' },
-  { start: 4, key: 'bench', title: '午睡长椅' },
-  { start: 8, key: 'pier', title: '飞越栈桥' },
-  { start: 14, key: 'gate', title: '回声石门' },
+  { start: 0, key: 'night', title: '守夜的灯' },
+  { start: 4, key: 'sail', title: '晨帆' },
+  { start: 8, key: 'bench', title: '午睡长椅' },
+  { start: 12, key: 'pier', title: '飞越栈桥' },
+  { start: 16, key: 'gate', title: '回声石门' },
   { start: 20, key: 'whale', title: '鲸息海峡' },
   { start: 26, key: 'sky', title: '云上邮船' },
   { start: 34, key: 'pair', title: '并肩飞行' },
@@ -36,13 +38,13 @@ export function scoutFlight() {
     const u = still ? (end - start) * 0.5 : age
     const flightTime =
       key === 'gate'
-        ? 4.1 + u
+        ? 4.65 + u
         : key === 'sky'
           ? 10.25 + u * 1.6
           : key === 'pair' || key === 'dusk'
             ? 10.55 + start - 34 + u
             : key === 'pier'
-              ? u
+              ? 1.7 + u
               : 0
     // Replay a fixed number of physics steps. Seeking backwards, a slow GPU
     // and a 120 Hz display must all give the same pose and chase direction.
@@ -68,6 +70,10 @@ export function scoutFlight() {
       worldTime = pilot.clock,
       film = -1
     switch (key) {
+      case 'night':
+        hour = 22
+        worldTime = u
+        break
       case 'sail':
         film = worldTime = u * 1.45
         hour = 6.85 + 0.14 * u
@@ -90,6 +96,14 @@ export function scoutFlight() {
         hour = 17.376 + 0.053 * u
         break
     }
-    return { pilot, heading, hour, worldTime, film, key, index }
+    // Keep the final fourteen seconds on one clock, including jumps from the chapter rail.
+    const at = start + u
+    const shot = {
+      heading,
+      nightAge: key === 'night' ? u : undefined,
+      lift: 1 - MathUtils.smootherstep(at, 34, 38),
+      trails: 1 - MathUtils.smootherstep(at, 38, 43),
+    }
+    return { pilot, hour, worldTime, film, key, index, shot }
   }
 }

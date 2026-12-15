@@ -30,6 +30,7 @@ import { createGlider } from './glider.ts'
 import {
   follow,
   scoutFrame,
+  nightFrame,
   drift,
   takeoffFrame,
   summerFrame,
@@ -238,7 +239,7 @@ export function createBay(
     snap = false,
     screenTime = -1,
     ending?: Essay['scene'],
-    recordedHeading?: number,
+    shot?: { heading: number; nightAge?: number; lift: number; trails: number },
   ) {
     if (screenTime >= 0) savedLens ??= { fov: camera.fov, zoom: camera.zoom }
     else if (savedLens) {
@@ -252,13 +253,17 @@ export function createBay(
       camera.fov = closingFrame(t, camera.aspect, camera.position, look, f)
       camera.zoom = 1
       camera.lookAt(look)
+    } else if (shot?.nightAge !== undefined) {
+      camera.fov = nightFrame(shot.nightAge, camera.aspect, camera.position, look)
+      camera.zoom = 1
+      camera.lookAt(look)
     } else if (screenTime >= 0) {
       camera.fov = summerFrame(screenTime, camera.aspect, camera.position, look, motion.matches)
       camera.zoom = 1
       camera.lookAt(look)
     } else if (rig.active) rig.apply(dt)
     else if (f.mode === 'ready') viewpoint(t, dt, snap, f.breach)
-    else chaseCamera(f, dt, recordedHeading)
+    else chaseCamera(f, dt, shot?.heading)
     camera.updateProjectionMatrix()
     const light = lighting(hour)
     night = light.night
@@ -275,12 +280,13 @@ export function createBay(
       f.mode === 'ready' ? undefined : f,
     )
     fleet.update(t)
-    flock.update(t, f, camera.position)
+    const lift = shot?.lift ?? 1
+    flock.update(t, f, camera.position, lift)
     baking = islands.update(t, lit, light.lamps, light.hour, f.bellAge, letterPlace === 'boat')
     keeper.update(t, light.lamps, answered, motion.matches ? 0 : flash, light.hour)
     sceneMail.update(letterPlace, t, f.mailAge)
     if (screenTime >= 0 || f.mode !== 'ready' || index !== 0 || motion.matches) replyAt = -Infinity
-    glider.update(f, t, night, t - replyAt)
+    glider.update(f, t, night, t - replyAt, shot?.trails)
     for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false
     flock.group.visible = glider.group.visible = false
@@ -296,10 +302,18 @@ export function createBay(
       renderer.render(scene, camera)
       coast.visible = false
     }
-    wind.update(f)
-    for (const stream of streams) stream.update(t, camera.position, light.night)
+    if (lift > 0) {
+      wind.update(f)
+      wind.mesh.material.opacity *= lift
+      for (const stream of streams) {
+        stream.update(t, camera.position, light.night)
+        stream.mesh.material.opacity *= lift
+      }
+    }
     flock.group.visible = true
-    glider.group.visible = ending ? t >= shotSeconds : f.mode !== 'ready' || index === 0
+    glider.group.visible = ending
+      ? t >= shotSeconds
+      : f.mode !== 'ready' || (index === 0 && shot?.nightAge === undefined)
     renderer.setRenderTarget(null)
     renderer.clear()
     renderer.render(sea.scene, camera)

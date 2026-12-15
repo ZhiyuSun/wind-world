@@ -97,7 +97,7 @@ async function init() {
     lost = false
   const clock = () => Math.min(lengthSeconds, (performance.now() - epoch) / 1000)
   function draw() {
-    const { key, index, pilot, worldTime, film, hour, heading } = scout(time, reduced.matches)
+    const { key, index, pilot, worldTime, film, hour, shot } = scout(time, reduced.matches)
     if (current !== index) {
       current = index
       bay.setView(key === 'whale' ? whaleView : 0)
@@ -106,7 +106,7 @@ async function init() {
       buttons.forEach((button, i) => button.setAttribute('aria-current', String(i === index)))
     }
     bay.setHour(hour)
-    bay.draw(worldTime, 0, pilot, true, film, undefined, heading)
+    bay.draw(worldTime, 0, pilot, true, film, undefined, shot)
     if (running && audible) audio?.frame(time, pilot, key)
     get('now').textContent = stamp(time)
     slider.value = String(time)

@@ -241,10 +241,10 @@ nav button[aria-current='true']::before {
   border-radius: 50%;
   margin-left: -13px;
 }
-@media (max-width: 800px) {
+@media (max-width: 930px) {
   nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 0;
   }
   nav button {

@@ -1,7 +1,7 @@
 import { seat } from './bench.ts'
-import { Group, Vector3 } from 'three'
 import { parts, type Point } from './geometry.ts'
 import { oval } from './street.ts'
+export { sleepingCat } from './cat.ts'
 
 type Batch = ReturnType<typeof parts>
 const tau = Math.PI * 2
@@ -196,126 +196,6 @@ export function garden(p: Batch, ground: (x: number, z: number) => number) {
       if (j === 0 && i % 2 === 0)
         oval(p, ...knot(i, 0), 0.068, 0.12, 0.07, i % 4 ? enamel : 0xe27828, 6)
     }
-}
-
-// The tapered markings share vertices with the coat. At grazing angles there
-// is no second layer of floating triangles or z-fighting against the fur.
-function coat(p: Batch, center: Point, radii: Point, amber: number, stripe: number, head: boolean) {
-  const rows = 20,
-    columns = 64
-  const at = (i: number, j: number): Point => {
-    const longitude = (tau * i) / columns,
-      latitude = Math.PI * (j / rows - 0.5)
-    const band = Math.max(0, Math.min(1, (j - (head ? 12 : 9)) / 5))
-    const u = Math.sin(longitude)
-    const weight = Math.max(0, 1 - Math.abs(u) * 1.07)
-    const ring = (i + columns) % columns
-    const step = head ? 3 : 4
-    const shift = ring % step === 0 ? 1 : ring % step === 1 ? -1 : 0
-    const a = longitude + (shift * (0.42 - 0.82 * band) * weight * tau) / columns
-    return [
-      center[0] + radii[0] * Math.sin(a) * Math.cos(latitude),
-      center[1] + radii[1] * Math.sin(latitude),
-      center[2] + radii[2] * Math.cos(a) * Math.cos(latitude),
-    ]
-  }
-  for (let i = -32; i < 32; i++)
-    for (let j = 0; j < rows; j++) {
-      const marked = head
-        ? Math.abs(i) <= 3 && i % 3 === 0 && j >= (i === 0 ? 12 : 13) && j < 18
-        : i >= -8 && i <= 4 && i % 4 === 0 && j >= 9 + (Math.abs(i / 4) % 2) && j < 18
-      const light =
-        0.79 +
-        0.29 * Math.sin(((j + 0.5) / rows - 0.5) * Math.PI) +
-        0.12 * Math.cos((i * tau) / columns + 0.72)
-      p.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), marked ? stripe : amber, light)
-    }
-}
-
-export function sleepingCat() {
-  const cat = new Group()
-  const amber = 0xeb8730,
-    stripe = 0x9d4720,
-    fur = 0xffebc4
-  const body = parts()
-  coat(body, [0, 0.209, -0.016], [0.407, 0.226, 0.208], amber, stripe, false)
-  oval(body, 0.21, 0.166, 0.085, 0.225, 0.152, 0.144, fur, 12)
-  for (const s of [-1, 1]) {
-    oval(body, 0.177 + s * 0.092, 0.068, 0.185, 0.119, 0.061, 0.089, fur, 12)
-    oval(body, -0.21 + s * 0.105, 0.08, 0.153, 0.118, 0.071, 0.091, amber, 10)
-  }
-  const torso = body.finish()
-  const face = parts()
-  coat(face, [0, 0, 0], [0.201, 0.177, 0.171], amber, stripe, true)
-  for (const s of [-1, 1]) {
-    const a: Point = [s * 0.043, 0.117, 0.079],
-      b: Point = [s * 0.193, 0.047, 0.022],
-      tip: Point = [s * 0.146, 0.252, -0.008]
-    face.tri(a, b, tip, amber)
-    face.tri(b, tip, [s * 0.109, 0.11, -0.126], stripe)
-    face.tri(a, tip, [s * 0.109, 0.11, -0.126], 0xd96b24)
-    face.tri([s * 0.079, 0.119, 0.073], [s * 0.163, 0.085, 0.047], [s * 0.14, 0.21, 0.031], 0xffb28a)
-    oval(face, s * 0.046, -0.049, 0.145, 0.073, 0.058, 0.041, fur, 10)
-    face.beam([s * 0.046, 0.011, 0.173], [s * 0.085, -0.009, 0.161], 0.009, 0x432822)
-    face.beam([s * 0.085, -0.009, 0.161], [s * 0.128, 0.013, 0.136], 0.009, 0x432822)
-    for (let j = 0; j < 3; j++)
-      face.beam([s * 0.077, -0.043, 0.18], [s * 0.243, -0.028 - 0.033 * j, 0.156], 0.0028, 0xfff2ce)
-  }
-  face.tri([-0.026, -0.023, 0.193], [0.026, -0.023, 0.193], [0, -0.046, 0.193], 0xa64d39)
-  const head = face.finish()
-  head.position.set(0.232, 0.239, 0.126)
-  const brush = parts()
-  const curl = (i: number): Point => [
-    -0.353 * Math.sin(i * 0.206),
-    0.021 - 0.019 * i + 0.093 * Math.sin(i * 0.317),
-    0.052 + 0.022 * i,
-  ]
-  // Transport a circular cross-section along the curl so adjacent rings
-  // meet even at the sharp bend over the edge of the seat.
-  let previous: Point[] = []
-  const up = new Vector3(0, 1, 0)
-  for (let i = 0; i <= 42; i++) {
-    const u = i / 3,
-      center = new Vector3(...curl(u))
-    const tangent = new Vector3(...curl(u + 0.01)).sub(new Vector3(...curl(u - 0.01))).normalize()
-    const side = up.clone().cross(tangent).normalize()
-    up.crossVectors(tangent, side).normalize()
-    const r = (0.068 - 0.0014 * u) * Math.sqrt(1 - Math.max(0, u - 13) ** 2)
-    const ring: Point[] = Array.from({ length: 12 }, (_, j) =>
-      center
-        .clone()
-        .addScaledVector(side, r * Math.sin((j * tau) / 12))
-        .addScaledVector(up, r * Math.cos((j * tau) / 12))
-        .toArray(),
-    )
-    if (i)
-      for (let j = 0; j < 12; j++) {
-        const next = (j + 1) % 12
-        brush.quad(
-          previous[j],
-          previous[next],
-          ring[next],
-          ring[j],
-          u > 12 ? fur : (i - 1) % 12 < 6 ? amber : stripe,
-          0.83 + 0.23 * Math.cos((j * tau) / 12),
-        )
-      }
-    previous = ring
-  }
-  const tail = brush.finish()
-  tail.position.set(-0.299, 0.169, 0.032)
-  cat.add(torso, head, tail)
-  cat.name = '橘子树下的猫'
-  cat.position.set(seat.x, seat.y, seat.z)
-  return {
-    cat,
-    update(t: number) {
-      torso.scale.y = 1 + 0.031 * Math.sin(2.41 * t)
-      head.rotation.z = -0.16 + 0.022 * Math.cos(t * 2.41)
-      head.position.y = 0.239 + 0.004 * Math.sin(2.41 * t)
-      tail.rotation.y = 0.075 * Math.sin(t * 1.34) + 0.32 * Math.pow(Math.max(0, Math.sin(0.69 * t)), 7)
-    },
-  }
 }
 
 export function curtains(height: number) {

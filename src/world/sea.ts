@@ -44,7 +44,9 @@ export function createSea(camera: PerspectiveCamera, painting: HTMLImageElement)
   const sky = new Texture(painting)
   sky.needsUpdate = true
   const mirror = new WebGLRenderTarget(1, 1)
-  const coast = new WebGLRenderTarget(1, 1, { depthTexture: new DepthTexture(1, 1) })
+  // The high-altitude pass bypasses screen antialiasing. Resolve the fine
+  // rigging and stripes before mixing cloud transmittance over the hull.
+  const coast = new WebGLRenderTarget(1, 1, { depthTexture: new DepthTexture(1, 1), samples: 2 })
   const noise = noiseTexture()
   const material = new ShaderMaterial({
     depthWrite: false,

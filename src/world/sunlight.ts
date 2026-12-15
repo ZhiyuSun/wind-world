@@ -110,8 +110,11 @@ export function sunlight(
     vec3 bench=town-vec3(${seat.x},${seat.y},${seat.z});
     if(abs(bench.x)<1.12 && abs(bench.z)<.61){
       vec2 underCat=(bench.xz-vec2(.018,.07))*vec2(1.95,4.6);
+      vec2 underPaws=(bench.xz-vec2(.21,.223))*vec2(4.8,8.);
+      vec2 underTail=(bench.xz-vec2(-.544,.217))*vec2(5.1,7.7);
       vec2 underSeat=bench.xz*vec2(1.,2.45);
-      float contact=.61*exp(-1.36*dot(underCat,underCat)-abs(bench.y)*17.);
+      float contact=.67*exp(-1.36*min(dot(underCat,underCat),
+        min(dot(underPaws,underPaws),dot(underTail,underTail)))-abs(bench.y)*17.);
       contact+=.39*exp(-1.34*dot(underSeat,underSeat)-abs(bench.y+.419)*11.);
       diffuseColor.rgb*=1.-contact*vec3(.84,1.,1.);
     }`

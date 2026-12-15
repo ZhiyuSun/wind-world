@@ -110,51 +110,65 @@ const mat2 cloudRot=mat2(.8,.6,-.6,.8);
 vec2 cloudUV(vec3 pos) {
   return (pos.xz+vec2(.26,.17)*pos.y-uTime*vec2(.87,-.31))/(256.*36.);
 }
-float cloudMass(vec2 a, out vec2 b) {
+float cloudMass(vec2 a, out vec2 b, out float lift) {
   vec4 broad=textureLod(uNoise,a,0.);
+  lift=(broad.g-broad.b)*5.5;
   b=cloudRot*a*2.36+(broad.gb-.5)*.0016;
   return broad.r*.46+textureLod(uNoise,b,0.).b*.24;
 }
-float cloudField(vec3 pos) {
+float cloudCover(vec3 p) {
+  vec2 unused;
+  float lift;
+  return cloudMass(cloudUV(p),unused,lift);
+}
+float cloudField(vec3 pos, float footprint, out float h) {
   vec2 b;
-  float mass=cloudMass(cloudUV(pos),b);
-  vec4 curl = textureLod(uNoise,cloudRot*b*2.67,0.);
-  float detail = textureLod(uNoise,b*7.1+pos.y*.00061,0.).a;
-  float fine = textureLod(uNoise,cloudRot*b*17.4-pos.y*.00083,0.).g;
-  return mass + curl.r*.16 + detail*.095 + fine*.045;
+  float lift;
+  float mass=cloudMass(cloudUV(pos),b,lift);
+  h=(pos.y-77.-lift)/26.;
+  // Let distant detail converge to its mean as the sampling footprint grows.
+  // The finest folds are ~0.9 m across, the large curls ~5.7 m.
+  vec3 lod = max(vec3(0.),vec3(1.0,2.4,3.6)+log2(footprint*.053));
+  float curl=textureLod(uNoise,cloudRot*b*2.67,lod.x).r;
+  float detail=textureLod(uNoise,b*7.1+pos.y*.00061,lod.y).a;
+  float fine=textureLod(uNoise,cloudRot*b*17.4-pos.y*.00083,lod.z).g;
+  return mass + curl*.16 + detail*.095 + fine*.045;
 }
 vec3 deck(vec3 ray, float depth, vec3 background) {
   float dy = ray.y<0. ? min(ray.y,-.0001) : max(.0001,ray.y);
-  vec2 limits = (vec2(62.,103.)-cameraPosition.y)/dy;
+  vec2 limits = (vec2(56.,109.)-cameraPosition.y)/dy;
   float a = max(0.,min(limits.x,limits.y));
   float b = min(min(520.,depth),max(limits.x,limits.y));
   if(b<=a) return background;
   vec2 source=mix(mix(vec2(-.636,.336),uOrbit.xy,uLight.x),uOrbit.zw,uLight.y);
   vec3 sun=bodyDir(source);
   float facing=max(0.,dot(ray,sun));
-  // More samples near the viewer when looking along the cloud layer.
-  float stretch=smoothstep(60.,310.,b-a);
+  // Anchor sample spacing to the eye. A change in the exit distance
+  // (cloud ceiling, far range or a silhouette) only clips the last cell,
+  // instead of sliding every foreground sample on shallow rays.
   float nearT=a;
-  float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+  vec3 grain=fract(gl_FragCoord.xyx*vec3(.1031,.1030,.0973));
+  grain+=dot(grain,grain.yzx+33.33);
+  float jitter=fract((grain.x+grain.y)*grain.z);
   float trans = 1.;
   vec3 light = vec3(0.);
-  for(int i=0;i<16;i++){
-    float u=float(i+1)/16.;
-    float farT=mix(a,b,mix(u,u*u,.82*stretch));
-    float stepSize=farT-nearT;
-    float travel=mix(nearT,farT,.25+.5*jitter);
-    nearT=farT;
+  for(int i=0;i<51;i++){
+    if(nearT>=b) break;
+    float stride=3.75+.036*nearT;
+    float stepSize=min(stride,b-nearT);
+    float travel=nearT+stepSize*(.5+(jitter-.5)*mix(.27,.61,smoothstep(4.,12.,stride)));
+    nearT+=stepSize;
     vec3 p = cameraPosition + ray*travel;
-    float field = cloudField(p);
-    float h = (p.y-77.)/26.;
+    float h;
+    float field = cloudField(p,stride,h);
     float shape = field - .348 - .439*h*h - max(-h,0.)*.35;
-    float rho = smoothstep(0.,.157,shape)*(1.-smoothstep(310.,520.,travel));
+    float edge=smoothstep(56.,64.,p.y)*(1.-smoothstep(101.,109.,p.y));
+    float rho = smoothstep(-.012,.165+.004*stride,shape)*edge*(1.-smoothstep(270.,520.,travel));
     float alpha = 1.-exp(-rho*stepSize*.155);
     if(alpha<.0001) continue;
     // Sample the mass between the lit face and the sun. Keep the fine
     // curls in silhouette, without tracing a second volume per step.
-    vec2 unused;
-    float shadow=cloudMass(cloudUV(p+sun*13.),unused);
+    float shadow=cloudCover(p+sun*13.);
     float openSky=1.-smoothstep(.25,.51,shadow);
     float l=smoothstep(-.12,.89,h+.54*(.59-field)+.36*(openSky-.42));
     l+=.26*openSky*(1.-l)*(.53+.47*facing);
@@ -206,8 +220,7 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
   vec3 sun=bodyDir(sunAngle);
   vec3 projectedPoint=vec3(p.x,77.,p.y);
   projectedPoint.xz+=sun.xz*(77./max(.26,sun.y));
-  vec2 unused;
-  float cover=smoothstep(.27,.47,cloudMass(cloudUV(projectedPoint),unused));
+  float cover=smoothstep(.27,.47,cloudCover(projectedPoint));
   cover*=1.-smoothstep(150.,370.,distanceToWater);
   vec3 n = normalize(vec3(slope.x,1.,slope.y));
   vec3 reflected = reflect(d,n);
