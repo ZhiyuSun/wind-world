@@ -1,6 +1,7 @@
 import { keeperWindow, seesKeeper, sill } from './keeper.ts'
 import { keepsakes } from './keepsakes.ts'
 import { meetsBoat, seesSeat, type LetterPlace } from './unsent.ts'
+import { observePair } from './companion.ts'
 import { seePier } from './pier.ts'
 import { photoRig } from './photo.ts'
 import { lighting } from './daylight.ts'
@@ -26,6 +27,8 @@ import {
   follow,
   photoArc,
   catFrame,
+  companionFrame,
+  pairInFrame,
   bakeryFrame,
   keeperFrame,
   pierFrame,
@@ -192,6 +195,7 @@ export function createBay(
     )
     focus.set(f.x + dx * 3, f.y + 0.51 + f.pitch * 1.34 + pull * 0.47, f.z + dz * 3)
     kiteFrame(f, camera.aspect, h, chase, focus)
+    companionFrame(f, camera.aspect, h, chase, focus)
     chase.y = Math.max(chase.y, clearance(chase.x, chase.z, f.passage) + 1.4)
     breachFrame(f.breach, f.clock + f.swimOffset, camera.aspect, chase, focus)
     const start = vista(camera.aspect)
@@ -244,7 +248,7 @@ export function createBay(
     baking = islands.update(t, lit, light.lamps, light.hour, f.bellAge, letterPlace === 'boat')
     keeper.update(t, light.lamps, answered, motion.matches ? 0 : flash, light.hour)
     sceneMail.update(letterPlace, t, f.mailAge)
-    glider.update(f, t)
+    glider.update(f, t, night)
     for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false
     flock.group.visible = glider.group.visible = false
@@ -315,6 +319,7 @@ export function createBay(
     },
     seesSeat: (f: Flight) => seesSeat(f, camera),
     meetsBoat: (f: Flight) => meetsBoat(f, hour, camera),
+    observePair: (f: Flight, dt: number) => observePair(f, pairInFrame(f, camera), dt),
     seesPier: (f: Flight) => seePier(f, camera),
     framePhoto(f: Flight) {
       if (f.mode === 'ready') rig.begin(target, byWindow ? 0.18 : photoArc(index))

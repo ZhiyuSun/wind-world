@@ -12,6 +12,7 @@
 | `src/audio/evening.ts` | 按 Web Audio 时钟调度黄昏旋律 |
 | `src/world/chimes.ts`、`windIslet.ts` | 岛屿位置、风筝运动、岩岸、小屋、风铃与近岸浪花 |
 | `src/world/flight.ts` | 飞行状态、领航、航点、地形安全高度、低空偶遇。独立于 DOM 和 Three.js |
+| `src/world/companion.ts`、`glider.ts`、`views.ts` | 白纸飞机的接近、慢飞回应和离队，折纸与尾迹，双机取景和入镜判定。由 `bay.ts` 在绘制后传回可见性，再触发手记和来信 |
 | `src/world/arch.ts`、`wind.ts` | 从石门的局部坐标计算进出方向、翼尖余量、风道与上升气流 |
 | `src/world/journal.ts`、`src/ui/journal.ts`、`journal.css` | 发现条件、逐页持久化、实时抓拍与手记交互 |
 | `src/world/horizon.ts`、`waters.ts` | 邮船、气球、远海调度与礁岛坐标，地形避让与渲染共用同一份布局 |

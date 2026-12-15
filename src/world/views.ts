@@ -4,7 +4,7 @@ import { hullX, hullZ, passage, returnHour } from './homeward.ts'
 import { seat, bench, passOffset } from './bench.ts'
 import type { Flight } from './flight.ts'
 import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
-import { Vector3, MathUtils } from 'three'
+import { Vector3, MathUtils, type PerspectiveCamera } from 'three'
 import { archReef } from './waters.ts'
 import { whalePath } from './whales.ts'
 import { route, excursions } from './flight.ts'
@@ -44,6 +44,38 @@ export function vista(aspect: number) {
     fov: 49 + narrow * 9,
   }
 }
+// Give both wings room without turning the camera away from the pilot's heading.
+export function companionFrame(f: Flight, aspect: number, h: number, eye: Vector3, target: Vector3) {
+  const c = f.companion
+  const mix = MathUtils.smoothstep(c.age, 0, 2.65) * (1 - MathUtils.smoothstep(c.exit, 0, 2.6))
+  if (!mix) return
+  const side = mix * 1.56
+  const back = mix * MathUtils.clamp((1 - aspect) * 2.1, 0, 1.5)
+  const dx = Math.cos(h) * side,
+    dz = Math.sin(h) * side
+  eye.x += dx - Math.sin(h) * back
+  eye.z += dz + Math.cos(h) * back
+  eye.y += 1.32 * mix
+  target.x += dx
+  target.z += dz
+  target.y += 0.25 * mix
+}
+
+const red = new Vector3(),
+  white = new Vector3()
+export function pairInFrame(f: Flight, camera: PerspectiveCamera) {
+  const c = f.companion
+  if (c.phase !== 'beside') return false
+  red.set(f.x, f.y, f.z).project(camera)
+  white.set(c.x, c.y, c.z).project(camera)
+  return (
+    Math.max(Math.abs(red.x), Math.abs(white.x), Math.abs(red.y), Math.abs(white.y)) < 0.7 &&
+    Math.abs(red.z) < 1 &&
+    Math.abs(white.z) < 1 &&
+    (white.x - red.x) * camera.aspect > 0.23
+  )
+}
+
 export const follow = { distance: 8.2, height: 2.32, fov: 57 }
 
 export const windView = views.length + 1

@@ -1,3 +1,4 @@
+import { advanceCompanion, createCompanion } from './companion.ts'
 import { passPier } from './pier.ts'
 import { flyReturn, releaseReturn } from './homeward.ts'
 import {
@@ -92,6 +93,7 @@ export function createFlight() {
     sawSunset: false,
     leftHarbour: false,
     nightReturn: false,
+    companion: createCompanion(),
     island: false,
     nearIsland: false,
     ringing: -1,
@@ -437,6 +439,7 @@ export function advanceFlight(f: Flight, seconds: number, steer = 0, lift = 0, s
   for (let i = 0; i < n; i++) {
     step(f, seconds / n, clamp(steer, -1, 1), clamp(lift, -1, 1), slow)
     passPier(f, seconds / n)
+    advanceCompanion(f, seconds / n, slow, clearance)
   }
 }
 

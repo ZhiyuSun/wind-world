@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   DoubleSide,
   Group,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   Vector3,
@@ -41,6 +42,48 @@ function foldedPaper() {
     quad(pencil(a, 1), pencil(a, 0.81), pencil(b, 0.81), pencil(b, 1), 0xae271f)
   }
   return finish()
+}
+
+// Blue rulings follow the folds of a sheet torn from an exercise book.
+function whitePaper() {
+  const { tri, quad, finish } = parts()
+  const nose: Point = [0, 0.12, -2.08]
+  const tail: Point = [0, -0.45, 0.86]
+  const between = (a: Point, b: Point, t: number): Point => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t + 0.008,
+    a[2] + (b[2] - a[2]) * t,
+  ]
+  for (const side of [-1, 1]) {
+    const root: Point = [side * 0.13, -0.055, 0.86]
+    const tip: Point = [side * 1.6, 0.265, 1.29]
+    const crease: Point = [side * 0.86, 0.17, 1.08]
+    tri(root, nose, tail, side === 1 ? 0x537395 : 0x86a9bc)
+    tri(nose, root, crease, side === 1 ? 0xe4eef4 : 0xfff4d6)
+    tri(nose, crease, tip, side === 1 ? 0xfffcf0 : 0xffffff)
+    tri(nose, [side * 0.049, 0.012, 0.86], root, 0xa9c6d4)
+    quad(root, tip, [side * 1.52, 0.17, 1.25], [side * 0.14, -0.13, 0.86], 0x92b3cc)
+    for (const t of [0.65, 0.765, 0.88]) {
+      for (const [a, b] of [
+        [root, crease],
+        [crease, tip],
+      ] as const) {
+        quad(
+          between(nose, a, t),
+          between(nose, b, t),
+          between(nose, b, t + 0.024),
+          between(nose, a, t + 0.024),
+          0x78b4d1,
+        )
+      }
+    }
+    if (side === 1) tri(tip, between(nose, tip, 0.79), between(crease, tip, 0.34), 0x397aab)
+  }
+  const paper = finish()
+  paper.material.transparent = true
+  paper.material.forceSinglePass = true
+  paper.userData.emissive = true
+  return paper
 }
 
 // A short ribbon records the true path of each wingtip, including rolls.
@@ -102,20 +145,32 @@ function ribbon(side: number) {
 }
 export function createGlider() {
   const plane = foldedPaper()
+  const white = whitePaper()
+  white.name = '白色纸飞机'
+  const companion = new Group()
+  const wisps = [ribbon(-1), ribbon(1)]
+  companion.add(white, ...wisps.map((t) => t.mesh))
   const group = new Group()
   const trails = [ribbon(-1), ribbon(1)]
-  group.add(plane, ...trails.map((t) => t.mesh))
+  group.add(plane, ...trails.map((t) => t.mesh), companion)
   return {
     group,
     plane,
-    update(f: Flight, t: number) {
+    update(f: Flight, t: number, night = 0) {
       const idle = f.mode === 'ready'
-      const pressure = Math.min(1, f.current + f.momentum * 0.14 + Math.sin((Math.PI * f.wind) / 5.5))
+      const pressure = Math.min(
+        1,
+        f.current + f.momentum * 0.14 + Math.sin((Math.PI * f.wind) / 5.5),
+      )
       const wave = idle ? 0.17 : 0.053 + pressure * 0.09
       // The chase silhouette reads at open-sea distances. Ease down to a
       // paper-sized wingspan as the scenery comes within arm's reach.
       const range = Math.hypot(f.x - bench.x, f.y - 6, f.z - bench.z)
-      const near = Math.max(f.returnMix * 0.54, f.benchMix, Math.min(1, Math.max(0, (11 - range) / 6)))
+      const near = Math.max(
+        f.returnMix * 0.54,
+        f.benchMix,
+        Math.min(1, Math.max(0, (11 - range) / 6)),
+      )
       plane.scale.setScalar((1 - 0.28 * Math.min(1, f.clock / 3)) * (1 - 0.81 * near))
       plane.position.set(f.x, f.y + wave * Math.sin(t * 1.07), f.z)
       plane.rotation.set(
@@ -128,6 +183,21 @@ export function createGlider() {
       for (const trail of trails) {
         trail.mesh.visible = !idle && near < 0.52
         trail.update(f.clock, plane, pressure)
+      }
+
+      const c = f.companion
+      companion.visible = c.phase !== 'waiting' && c.phase !== 'gone'
+      if (!companion.visible) return
+      const fade = MathUtils.smoothstep(c.age, 0, 0.6) * (1 - MathUtils.smoothstep(c.exit, 3, 5))
+      white.material.opacity = fade
+      white.material.color.setRGB(1 - 0.53 * night, 1 - 0.4 * night, 1 - 0.16 * night)
+      white.scale.setScalar(0.7)
+      white.position.set(c.x, c.y, c.z)
+      white.rotation.set(c.pitch, -c.heading, c.bank, 'YXZ')
+      white.updateMatrixWorld()
+      for (const trail of wisps) {
+        trail.update(c.age, white, 0)
+        trail.mesh.material.opacity *= fade * 0.7
       }
     },
   }

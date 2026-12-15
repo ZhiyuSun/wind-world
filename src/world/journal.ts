@@ -20,6 +20,12 @@ export const pages = {
     '我在玻璃上敲了两下。隔了一小会儿，里面也敲了两下。值夜簿上，我的名字叫「红纸飞机」。',
     'M11 30V16a9 9 0 0 1 18 0v14M8 30h24M11 16h18M20 7v9M14 22l12-3-5 8-2-4Z',
   ],
+  white: [
+    '白色纸飞机',
+    '奇遇',
+    '那张纸上有三道蓝线。我们并排飞了一小段。',
+    'M5 16l16-8-6 15-3-5Z M12 18l9-10 M18 26l17-9-6 16-4-5Z M25 28l10-11 M7 24l-3 3m14 3-3 4',
+  ],
   tea: [
     '两只搪瓷杯',
     '来信',
@@ -129,6 +135,8 @@ export function reached(f: Flight, id: Page) {
       return f.sawPier
     case 'keeper':
       return false // A deliberate response at the sill, never a proximity award.
+    case 'white':
+      return f.companion.seen
     case 'tea':
       return f.deliveredMail
     case 'sail':

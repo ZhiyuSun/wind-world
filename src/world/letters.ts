@@ -20,6 +20,9 @@ export function writeLetter(f: Flight, reply = ''): Letter {
     memory = '黄风筝还在呀。我放学得回家吃饭，就把线拴在木桩上了。第二天刮大风，我还以为它早就飞走了。'
   else if (f.nightReturn)
     memory = '你看见塔下那扇小窗了吗？我本来只想等到天黑。后来每次灯扫过海面，我都想，再等它转一圈吧。'
+  else if (f.companion.sawWave)
+    memory =
+      '你慢下来的时候，那架白的也慢了，还晃了两下翅膀。我把作文里的“我”改成了“我们”。挤不下了，那个“们”字写在格子外面。'
   else if (f.sawSunset)
     memory = '刚才太阳快碰到海了，你还在往前飞。我趴在窗台上，用手指比了比，差一点就能把你们一起捏住。'
   else if (f.sawLeap && f.passed)
@@ -40,6 +43,8 @@ export function writeLetter(f: Flight, reply = ''): Letter {
       '你钻进云里，我就看不见你了。后来云开了个小洞，里面居然有艘船。它肚子上画着信封，是来接我们的吗？'
   else if (f.clouds)
     memory = '你钻进云里好久。我用手把太阳挡住，仰着头，仰得脖子都酸了。云上面也有影子吗？'
+  else if (f.companion.seen)
+    memory = '刚才有一小会儿，我的望远镜里有两架纸飞机。我怕一眨眼就少了一架，忍了好久。现在眼睛还有点酸。'
   else if (f.soared)
     memory =
       '我趴在窗台上，想数数那只海鸥拍几下翅膀才能飞过风车。数了半天，一下也没拍。你偷偷跟它学的吧？'

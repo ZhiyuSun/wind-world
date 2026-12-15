@@ -159,6 +159,8 @@ export function createSound() {
         [45, 52, 57, 62, 66, 69, 73, 76, 74, 69, 64, 66, 62],
         [90, 97, 93],
         [93, 100, 102, 97, 90, 95, 97, 88],
+        [76, 81],
+        [81, 76],
       ]
       motifs[index].forEach((note, i) => {
         const start =

@@ -382,7 +382,10 @@ function refreshFlight() {
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
   range.hidden = !dest || overIsland || riding
   compass.toggleAttribute('hidden', range.hidden)
-  if (flight.rising && flight.mode === 'manual') hint.textContent = '松手乘风，持续向一侧转弯可盘旋'
+  if (flight.companion.phase === 'beside')
+    hint.textContent =
+      flight.companion.answerAt < 0 ? '按住 Shift 或点慢飞，试着等一等它' : '它也慢了下来。'
+  else if (flight.rising && flight.mode === 'manual') hint.textContent = '松手乘风，持续向一侧转弯可盘旋'
   else if (riding) hint.textContent = '朝盘旋的海鸟飞，试着松开手'
   else if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
   else if (flight.passage) hint.textContent = '沿着风的方向，穿过石门'
@@ -438,6 +441,7 @@ function tick(dt: number) {
     nearIsland,
     rising,
   } = flight
+  const { phase, answerAt } = flight.companion
   const bellAge = flight.bellAge,
     returning = flight.returning,
     benchRun = flight.benchRun,
@@ -451,6 +455,8 @@ function tick(dt: number) {
   if (returning) time.set(returnHour(flight.returnTime), true)
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
+    phase !== flight.companion.phase ||
+    answerAt !== flight.companion.answerAt ||
     benchRun !== flight.benchRun ||
     near !== nearBench(flight) ||
     rising !== flight.rising ||
@@ -480,6 +486,8 @@ function tick(dt: number) {
     sound.chime(9)
     if (visible) notice('叮——风筝借走了你的一阵风。')
   }
+  if (phase === 'joining' && flight.companion.phase === 'beside') sound.chime(10)
+  if (answerAt < 0 && flight.companion.answerAt >= 0) sound.chime(11)
   if (!wind && flight.wind > 0) sound.chime(6)
   if (breach < 0 && flight.breach >= 0) sound.chime(7)
   if (!escort && flight.escort > 0) {
@@ -561,6 +569,7 @@ function render(now: number) {
       noticed = true
       refreshWindow()
     }
+    bay.observePair(flight, dt)
     if (!flight.sawPier && bay.seesPier(flight)) flight.sawPier = true
     if (dt > 0 && !reading()) observeStory(dt)
     journal.record(flight)
