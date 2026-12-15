@@ -79,12 +79,18 @@ async function init() {
   }
   function tick() {
     time = clock()
-    if (time >= lengthSeconds) return seek(lengthSeconds, false)
+    if (time >= lengthSeconds) {
+      const cleanFinish = panel.hidden
+      seek(lengthSeconds, false)
+      if (cleanFinish && !reduced.matches) panel.classList.add('finished')
+      return
+    }
     draw()
     handle = requestAnimationFrame(tick)
   }
   function seek(to, run) {
     cancelAnimationFrame(handle)
+    panel.classList.remove('finished')
     time = locate(to).time
     running = run && time < lengthSeconds && !document.hidden && !lost
     if (running && audible) {
@@ -129,6 +135,7 @@ async function init() {
     panel.hidden = false
   }
   function clean() {
+    panel.classList.remove('finished')
     panel.hidden = true
   }
   function endScrub() {

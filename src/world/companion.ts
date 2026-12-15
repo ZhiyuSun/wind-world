@@ -5,6 +5,7 @@ export function createCompanion() {
     phase: 'waiting' as 'waiting' | 'joining' | 'beside' | 'leaving' | 'gone',
     age: 0,
     exit: 0,
+    holdFormation: false,
     slowTime: 0,
     answerAt: -1,
     visibleTime: 0,
@@ -60,7 +61,7 @@ export function advanceCompanion(
       (c.age < 2.8 && Math.abs(f.turn) > 0.58) ||
       Math.abs(wrap(f.heading - c.course)) > 0.66 ||
       Math.abs(f.pitch) > 0.56 ||
-      c.age >= limit
+      (!c.holdFormation && c.age >= limit)
     ) {
       c.phase = 'leaving'
       c.course = c.heading

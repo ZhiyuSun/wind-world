@@ -8,8 +8,9 @@ import { preludeSeconds, barSeconds } from '../src/world/prelude.ts'
 import { drift, whaleFrame, scoutFrame, follow, windPull } from '../src/world/views.ts'
 import { createHorizon } from '../src/world/horizon.ts'
 import { createPod } from '../src/world/whales.ts'
+import { lighting } from '../src/world/daylight.ts'
 import { depth } from '../src/world/arch.ts'
-import { excursions } from '../src/world/flight.ts'
+import { advanceFlight, createFlight, enterFlight, excursions } from '../src/world/flight.ts'
 
 test('all chapter buttons land on a downbeat and share the same bounded clock', () => {
   assert.equal(lengthSeconds, preludeSeconds * 2)
@@ -54,6 +55,51 @@ test('the gate, ascent and wing answer are actual flight events and the final pu
   assert.ok(Math.abs(before.hour - after.hour) < 0.001)
   for (const p of ['x', 'y', 'z']) assert.ok(Math.abs(before.pilot[p] - after.pilot[p]) < 0.1)
   assert.equal(after.pilot.companion.phase, 'beside')
+})
+
+test('the white wing stays alongside through the last frame only in the sunset take', () => {
+  const run = scoutFlight()
+  for (let i = 40 * 90; i <= lengthSeconds * 90; i++) {
+    const { pilot: f } = run(i / 90)
+    const c = f.companion
+    assert.equal(c.phase, 'beside', 'wing leaves at ' + i / 90)
+    assert.equal(c.exit, 0)
+    assert.ok(Math.abs(c.heading - f.heading) < 0.08)
+    const gap = Math.hypot(c.x - f.x, c.z - f.z)
+    assert.ok(gap > 2.8 && gap < 4.1 && Math.abs(c.y - f.y) < 0.9)
+  }
+  for (const t of [47.9, 34, 48, 46.6, 48]) assert.deepEqual(run(t), scoutFlight()(t))
+
+  // The same slow-flight reply still ends naturally on a player's outing.
+  const flight = createFlight()
+  enterFlight(flight)
+  advanceFlight(flight, 13)
+  advanceFlight(flight, 3.55, 0, 0, true)
+  advanceFlight(flight, 8)
+  assert.ok(flight.companion.answerAt >= 0)
+  assert.equal(flight.companion.phase, 'leaving')
+})
+
+test('the sunset falls between the two silhouettes at the end of the pullback', () => {
+  const { pilot, hour } = scoutFlight()(lengthSeconds)
+  const { sunAz, sunY } = lighting(hour)
+  for (const aspect of [16 / 9, 1, 390 / 844, 360 / 880]) {
+    const camera = new PerspectiveCamera(45, aspect, 0.1, 500)
+    const aim = new Vector3()
+    camera.fov = scoutFrame(pilot, aspect, camera.position, aim, follow.fov)
+    camera.lookAt(aim)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const sun = new Vector3(Math.sin(sunAz), Math.tan(sunY), -Math.cos(sunAz))
+      .multiplyScalar(100)
+      .add(camera.position)
+      .project(camera)
+    const red = new Vector3().copy(pilot).project(camera)
+    const white = new Vector3().copy(pilot.companion).project(camera)
+    const gap = white.x - red.x
+    assert.ok(gap * aspect > 0.12 && gap * aspect < 0.24)
+    assert.ok(sun.x > red.x + gap * 0.35 && sun.x < white.x - gap * 0.35)
+  }
 })
 
 test('the whale nose clears the top and the mailship stays in frame in both orientations', () => {

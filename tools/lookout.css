@@ -45,6 +45,21 @@ aside {
   pointer-events: none;
   text-shadow: 0 1px 8px #102b35a6;
 }
+/* Leave the sunset untouched while the last note dies away. */
+#panel.finished {
+  animation: return-controls 1.4s ease-in-out 0.55s backwards;
+}
+#panel.finished:focus-within {
+  animation: none;
+}
+@keyframes return-controls {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 [hidden] {
   display: none !important;
 }

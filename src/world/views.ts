@@ -575,7 +575,8 @@ export function scoutFrame(f: Flight, aspect: number, eye: Vector3, target: Vect
   if (!away || f.companion.phase === 'waiting') return fov
   // Keep both wings moving along their real paths as the camera slows.
   const back = 42 + 10 * narrow
-  const angle = 0.1 + 0.025 * narrow
+  // Keep the last stripe of reflected sunlight between the two wings.
+  const angle = 0.133
   eye.x += (f.x + 1.6 - back * Math.sin(angle) - eye.x) * away
   eye.y += (f.y + 2.4 - eye.y) * away
   eye.z += (f.z + back * Math.cos(angle) - eye.z) * away

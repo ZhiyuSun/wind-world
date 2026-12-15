@@ -57,6 +57,9 @@ export function scoutFlight() {
       Object.assign(pilot, createFlight())
       if (key === 'gate') launchNear(pilot, 'arch')
       if (key === 'sky' || key === 'pier' || paired) enterFlight(pilot)
+      // The cut ends while they are still travelling together. Skip only
+      // the encounter timeout on this private pilot, including direct seeks.
+      if (paired) pilot.companion.holdFormation = true
       if (key === 'sky') navigate(pilot, 'sky')
       heading = pilot.clock >= 5 ? pilot.heading : 0
     }
