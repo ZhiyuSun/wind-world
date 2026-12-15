@@ -1,3 +1,5 @@
+import { keepsakes } from './keepsakes.ts'
+import { meetsBoat, seesSeat, type LetterPlace } from './unsent.ts'
 import { seePier } from './pier.ts'
 import { photoRig } from './photo.ts'
 import { lighting } from './daylight.ts'
@@ -65,6 +67,8 @@ export function createBay(
     flock = createFlock()
   const islands = createIslands(),
     glider = createGlider()
+  const sceneMail = keepsakes(islands.town, glider.plane)
+  let letterPlace: LetterPlace = 'bench'
   const horizon = createHorizon()
   const wind = createWind()
   const streams = columns.map((_, i) => thermal(i))
@@ -221,6 +225,7 @@ export function createBay(
     fleet.update(t)
     flock.update(t, f, camera.position)
     islands.update(t, lit, light.lamps, light.hour, f.bellAge)
+    sceneMail.update(letterPlace, t, f.mailAge)
     glider.update(f, t)
     for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false
@@ -250,6 +255,14 @@ export function createBay(
 
   return {
     rig,
+    releaseMail: sceneMail.release,
+    hitMail: (x: number, y: number) =>
+      sceneMail.hit(camera, x, y, canvas.clientWidth, canvas.clientHeight),
+    setLetterPlace(place: LetterPlace) {
+      letterPlace = place
+    },
+    seesSeat: (f: Flight) => seesSeat(f, camera),
+    meetsBoat: (f: Flight) => meetsBoat(f, hour, camera),
     seesPier: (f: Flight) => seePier(f, camera),
     framePhoto(f: Flight) {
       if (f.mode === 'ready') rig.begin(target, photoArc(index))

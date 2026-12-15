@@ -53,6 +53,8 @@ export function createFlight() {
     bellAge: -1,
     bellArmed: true,
     sawPier: false,
+    mailAge: -1,
+    deliveredMail: false,
     benchTime: 0,
     benchMix: 0,
     benchIn: null as Approach | null,

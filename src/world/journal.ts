@@ -14,6 +14,12 @@ export const pages = {
     '风从彩旗的一头跑到另一头。飞出好远，耳朵里还留着那一声。',
     'M8 13q12 5 24 0M11 14l2 5 3-4m9 0 3 4 1-5M14 27c4-4 0-8 6-9 6 1 2 5 6 9Z M18 29q2 3 4 0M20 18v-3',
   ],
+  tea: [
+    '两只搪瓷杯',
+    '来信',
+    '我把小满的信捎到了船上。哥哥在背面画了两只杯子，一只红边，一只蓝边。',
+    'M9 18h9v6a4.5 4.5 0 0 1-9 0Z M9 20q-5 0 0 5 M22 18h9v6a4.5 4.5 0 0 1-9 0Z M31 20q5 0 0 5 M14 15q-3-2 0-5 M26 15q-3-2 0-5 M10 30h20',
+  ],
   sail: [
     '白帆浅滩',
     '足迹',
@@ -115,6 +121,8 @@ export function reached(f: Flight, id: Page) {
       return f.departed && f.clock >= 2.8
     case 'pier':
       return f.sawPier
+    case 'tea':
+      return f.deliveredMail
     case 'sail':
       return !!(f.shores & 1)
     case 'mill':

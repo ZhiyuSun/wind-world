@@ -1,0 +1,213 @@
+#story {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top), clamp(22px, 4.6vh, 54px)) + 60px);
+  left: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  border: 1px solid #fff7d987;
+  color: #fff7de;
+  font:
+    550 14px/1.4 'Songti SC',
+    serif;
+  letter-spacing: 0.1em;
+  background: #123449a8;
+  border-radius: 24px;
+  box-shadow: 0 2px 10px #09345223;
+  backdrop-filter: blur(12px);
+  transition: background 0.25s;
+}
+#story:hover {
+  background: #133749e6;
+}
+#story kbd {
+  font: 11px system-ui;
+  border: 1px solid #fff6;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+#story svg {
+  color: #ffdd92;
+  width: 18px;
+}
+.quiet #story,
+.framing #story {
+  visibility: hidden;
+}
+#unsent {
+  color-scheme: light;
+  color: #243f4d;
+  border: none;
+  border-radius: 5px;
+  padding: 0;
+  width: min(485px, 92vw);
+  max-width: none;
+  max-height: 92dvh;
+  background: #fff8e7;
+  box-shadow: 0 16px 76px #00233659;
+  user-select: text;
+  font:
+    500 17px/1.72 'Kaiti SC',
+    'STKaiti',
+    'Songti SC',
+    'STSong',
+    serif;
+}
+#unsent::backdrop {
+  background: #0c293c83;
+  backdrop-filter: blur(5px);
+}
+#unsent article {
+  padding: 26px 9% 18px;
+  background:
+    linear-gradient(178deg, transparent 53%, #bda16c14 54%, #fffefa70 54.3%, transparent 58%),
+    linear-gradient(102deg, #ead8a745, transparent 35%, #fffef430);
+}
+#unsent article:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  opacity: 0.84;
+  background: repeating-linear-gradient(
+    -60deg,
+    #b9573c 0 12px,
+    transparent 12px 23px,
+    #346579 23px 35px,
+    transparent 35px 46px
+  );
+}
+#unsent header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 12px/1.5 system-ui;
+  letter-spacing: 0.06em;
+  color: #9f452b;
+  padding-right: 32px;
+}
+#unsent header i {
+  height: 1px;
+  flex: 1;
+  background: #c7a57380;
+}
+#fold {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #714f3c;
+}
+#unsent .sketch {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: #426e78;
+  margin: 12px 0 6px;
+}
+#unsent.reverse #boatDrawing,
+#unsent:not(.reverse) #cupDrawing {
+  display: none;
+}
+#unsent .ink {
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.72em - 1px),
+    #7b927b29 calc(1.72em - 1px) 1.72em
+  );
+}
+#unsent h2 {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.72;
+}
+#unsent .ink p {
+  text-indent: 2em;
+}
+#signed {
+  text-align: right;
+  letter-spacing: 0.28em;
+}
+#unsent .letterActions {
+  padding: 15px 9% 22px;
+  border-top: 1px dashed #987d4e66;
+  background: #f7eed8;
+  font: 14px/1.6 system-ui;
+  color: #76563e;
+}
+#unsent .letterActions div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+#accept,
+#later {
+  font-weight: 550;
+  min-height: 43px;
+}
+#accept {
+  color: #fff7e2;
+  background: #1b505b;
+  border-radius: 25px;
+  padding: 10px 22px;
+  letter-spacing: 0.06em;
+}
+#accept:hover {
+  background: #103944;
+}
+#later {
+  border-bottom: 1px solid #b38c615c;
+}
+#unsent :focus-visible {
+  outline-color: #aa4e30;
+}
+@media (max-width: 680px), (max-height: 475px) {
+  #story {
+    top: max(calc(env(safe-area-inset-top) + 48px), 64px);
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  #unsent {
+    font-size: 16px;
+  }
+  #unsent article {
+    padding: 23px 7% 12px;
+  }
+  #unsent .letterActions {
+    padding: 12px 7% 18px;
+    font-size: 13px;
+  }
+  #accept {
+    padding: 9px 14px;
+  }
+}
+@media (max-height: 650px) {
+  #unsent .sketch {
+    max-height: 57px;
+    margin: 3px auto;
+  }
+  #unsent {
+    font-size: 15px;
+  }
+}
+@media (pointer: coarse) {
+  #story kbd {
+    display: none;
+  }
+}
+#unsent #fold:focus-visible {
+  outline: 1px solid #b3775480;
+  outline-offset: -3px;
+}
+@media (max-width: 355px) {
+  #unsent header {
+    font-size: 11px;
+  }
+}

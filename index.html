@@ -186,6 +186,49 @@
         </div>
       </footer>
 
+      <button id="story" hidden aria-haspopup="dialog" title="未寄出的信 · L">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v13H2zM2 6l10 8L22 6M2 19l7-7m13 7-7-7"/></svg>
+        <span id="storyLabel"></span><kbd>L</kbd>
+      </button>
+      <dialog id="unsent" aria-labelledby="address">
+        <article>
+          <header><span>未寄出的信</span><i></i><span id="origin"></span></header>
+          <button id="fold" aria-label="关闭信纸"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          <svg class="sketch" aria-hidden="true" viewBox="0 0 380 86" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <g stroke="#98a9a0" stroke-width=".9">
+              <path d="M1 65l20-9 18 1 14-5 10 2 5-3 28 6 27-1 14 5 32-1 25 6 33-2 9-2 33 1 12-3 13 1m49 0 12-3 12 1 10-3"/>
+              <path d="M6 68h93m13 0h51m9 0h55m12 0h30m16 0h92M20 74h40m26 1h22m-15 4h25m104-4h44m53-1h48m-28 6h9M54 81h25"/>
+              <path d="M86 26q7-4 15-3 7-9 17-5 6-3 14 0m-4 3h27m116-9h19m-13 3h28"/>
+            </g>
+            <circle cx="317" cy="39" r="20" fill="#ebac68" opacity=".54" stroke="none"/>
+            <g stroke-width="1.4">
+              <path fill="#fcf1d2" d="M13 66V45l12-8 12 8v21m0-2V50l10-6 11 7v13m27 1V50l11-6 12 7v15M57 66l4-37h12l5 37z"/>
+              <path fill="#bc5942" d="M58 51l17-9 1 7-19 9zm1-23v-3h16v4zm0-12 8-6 8 6z"/>
+              <path d="M61 24v-7h12v7m-7-7v7m1-15V5m-12 18v6h24v-6M17 51v5m5-5v5m11 10V51m10 7h7m41-2h4m6 0h2M8 67h109m-52-1v-6h4v6M122 40q4-3 9 2 3-6 10-5m4-9q5-2 9 2 2-5 8-5"/>
+              <g id="boatDrawing">
+                <path fill="#d0dfd0" d="M184 53l91-3-12 15-68 1Z"/>
+                <path d="M190 59l79-2m-61-5V34h30v17m-32-18h35m-29 5v7h8v-7zm12 0v7h9v-7zm-6-6v-6h6v6m24 19V8l20 42m-80 2 60-35m-53 54h62m-52 4h22m9 0h6m-30 5h20"/>
+                <path fill="#c9553a" stroke="#a54932" d="M248 8l-26 1 9 4-9 5 26-4z"/>
+                <circle cx="202" cy="56" r="4"/><circle cx="251" cy="55" r="4"/>
+              </g>
+              <g id="cupDrawing" stroke-width="1.9" fill="#fff6dc">
+                <path d="M180 33h36v18q0 12-13 12h-10q-13 0-13-12zM180 38c-18-4-14 16 0 14M225 33h36v18q0 12-13 12h-10q-13 0-13-12zM261 38c18-4 14 16 0 14"/>
+                <path d="M181 36h34" stroke="#b84c36" stroke-width="5"/><path d="M226 36h34" stroke="#226588" stroke-width="5"/>
+                <path d="M199 26c-10-11 8-11 0-21m43 20c8-9-8-11 0-18M170 65h104m-76 6h48" fill="none"/>
+              </g>
+            </g>
+          </svg>
+          <div class="ink">
+            <h2 id="address"></h2>
+            <div id="lines"></div>
+            <p id="signed"></p>
+          </div>
+        </article>
+        <div class="letterActions">
+          <p id="marginNote"></p>
+          <div><button id="later"></button><button id="accept"></button></div>
+        </div>
+      </dialog>
       <div id="handoff" aria-live="polite"></div>
       <div id="stick" hidden><i></i></div>
       <dialog id="journal" aria-labelledby="journalTitle">

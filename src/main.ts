@@ -1,3 +1,5 @@
+import { travelTime, unsent } from './world/unsent.ts'
+import { unsentUI } from './ui/unsent.ts'
 import { pierBell } from './world/pier.ts'
 import { releaseReturn, returnHour, startReturn } from './world/homeward.ts'
 import { nearBench, requestPass, releasePass } from './world/bench.ts'
@@ -46,6 +48,12 @@ const events = new AbortController()
 const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const journal = journalUI(canvas, on)
+const story = unsentUI()
+const mail = unsent({
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+})
+let foundNote = false
 const shots = [...regularShots, excursions.islet.name]
 let previousTime: Clock | undefined
 const time = timePanel(on, () => {
@@ -57,7 +65,8 @@ const time = timePanel(on, () => {
   bay?.setHour(time.clock.hour)
   request()
 })
-const pausedNow = () => paused || postcard.open || journal.dialog.open
+const reading = () => postcard.open || journal.dialog.open || story.dialog.open
+const pausedNow = () => paused || reading()
 let bay: ReturnType<typeof createBay> | undefined
 let paused = motion.matches,
   shot = destinations.find((view) => view.key === locationView)?.id ?? 0,
@@ -127,6 +136,72 @@ function refreshPause() {
   button('pause', paused, paused ? '继续播放' : '暂停取景', '空格')
 }
 
+function refreshStory() {
+  bay?.setLetterPlace(mail.place)
+  story.update(mail.place, !flying() && shot === catView, foundNote, !flying() && shot === 0)
+  if (flight.mailAge >= 0 && mail.place === 'wing') story.trigger.hidden = true
+}
+function visit(id: number) {
+  story.dialog.close()
+  shot = id
+  if (flying()) back()
+  else updateShot(0)
+}
+function openStory() {
+  if (reading() || story.trigger.hidden) return
+  time.close()
+  clearControls()
+  mail.load()
+  refreshStory()
+  if (mail.place === 'bench' && !foundNote && shot !== catView) {
+    visit(catView)
+    return
+  }
+  if (world.classList.contains('quiet')) hide()
+  sound.wind(0, 0)
+  story.read(mail.place)
+  last = 0
+}
+function acceptMail() {
+  if (mail.place === 'bench') {
+    mail.take()
+    refreshStory()
+    story.read(mail.place)
+    if (mail.temporary) get('marginNote').textContent += ' 当前无法保存，关闭页面后进度会丢失。'
+    request()
+  } else if (mail.place === 'wing') {
+    visit(quayView)
+    launch(true)
+  } else if (story.reverse) visit(catView)
+  else story.read(mail.place)
+}
+function observeStory(dt: number) {
+  if (!bay) return
+  if (mail.place === 'bench' && !foundNote && bay.seesSeat(flight)) {
+    foundNote = true
+    refreshStory()
+  } else if (mail.place === 'wing') {
+    if (flight.mailAge < 0) {
+      if (!bay.meetsBoat(flight)) return
+      flight.mailAge = motion.matches ? travelTime : 0
+      bay.releaseMail()
+      refreshStory()
+    } else flight.mailAge += dt
+    if (flight.mailAge < travelTime) return
+    const sent = mail.deliver()
+    refreshStory()
+    if (!sent) return
+    flight.deliveredMail = true
+    sound.chime(3)
+    if (!world.classList.contains('quiet'))
+      notice(
+        mail.temporary
+          ? '信已送到。当前无法保存，进度仅本次有效。'
+          : '阿川接到了信。翻过来，背面有字。',
+      )
+  }
+}
+
 function setLetter() {
   delivered = true
   get('letter').hidden = false
@@ -169,6 +244,7 @@ function describeCanvas() {
   )
 }
 function refreshFlight() {
+  refreshStory()
   const active = flying()
   get('chapter').hidden = active
   get('selector').hidden = active
@@ -398,10 +474,11 @@ function render(now: number) {
   else sound.wind(0, 0)
   const snap = pausedNow() && (motion.matches || now >= settle)
   bay?.setHour(time.clock.hour)
-  const dialog = postcard.open || journal.dialog.open
+  const dialog = reading()
   bay?.draw(elapsed, dialog ? 0 : dt, flight, snap)
   if (flying() && advancing && bay) {
     if (!flight.sawPier && bay.seesPier(flight)) flight.sawPier = true
+    if (dt > 0 && !reading()) observeStory(dt)
     journal.record(flight)
   }
   if (!pausedNow() || !snap || (!dialog && bay?.rig.moving)) request()
@@ -433,6 +510,7 @@ function updateShot(delta: number) {
       return dash
     }),
   )
+  refreshStory()
   bay?.setView(shot)
   move()
 }
@@ -530,6 +608,13 @@ const actions: Record<string, () => void> = {
       updateShot(0)
     }
   },
+  story: openStory,
+  accept: acceptMail,
+  fold: () => story.dialog.close(),
+  later() {
+    if (story.reverse) story.read(mail.place, true)
+    else story.dialog.close()
+  },
   letter: readLetter,
   arch: () => choose('arch'),
   sky: () => choose('sky'),
@@ -608,10 +693,22 @@ function controls() {
     },
     { signal: on },
   )
-  for (const dialog of [postcard, journal.dialog])
+  window.addEventListener(
+    'storage',
+    (event) => {
+      if (reading() || !mail.changed(event.key)) return
+      mail.load()
+      refreshStory()
+      request()
+    },
+    { signal: on },
+  )
+  for (const dialog of [postcard, journal.dialog, story.dialog])
     dialog.addEventListener(
       'close',
       () => {
+        mail.load()
+        refreshStory()
         last = 0
         request()
       },
@@ -644,21 +741,14 @@ function controls() {
     Digit3: 'bayRoute',
     Digit4: 'arch',
     KeyJ: 'book',
+    KeyL: 'story',
     Escape: 'back',
     Enter: 'launch',
   }
   window.addEventListener(
     'keydown',
     (e) => {
-      if (
-        e.defaultPrevented ||
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey ||
-        postcard.open ||
-        journal.dialog.open
-      )
-        return
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || reading()) return
       if (time.handles(e)) return
       if (e.code === 'KeyT' && !e.repeat) {
         e.preventDefault()
@@ -774,10 +864,17 @@ function controls() {
       tap = undefined
       if (
         down?.pointerId === e.pointerId &&
-        world.classList.contains('quiet') &&
         Math.hypot(down.clientX - e.clientX, down.clientY - e.clientY) < 5
-      )
-        hide()
+      ) {
+        if (world.classList.contains('quiet')) hide()
+        else if (
+          !flying() &&
+          shot === catView &&
+          !bay?.rig.active &&
+          bay?.hitMail(e.offsetX, e.offsetY)
+        )
+          openStory()
+      }
     },
     { signal: on },
   )
@@ -848,6 +945,7 @@ async function start() {
     if (on.aborted) return
     bay = createBay(canvas, painting, motion)
     bay.resize()
+    refreshStory()
     try {
       letter = parseLetter(localStorage.getItem(letterKey))
       if (letter || localStorage.getItem('wind-world.bay.letter.v1')) setLetter()
