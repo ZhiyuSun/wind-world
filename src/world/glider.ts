@@ -7,6 +7,7 @@ import {
   MeshBasicMaterial,
   Vector3,
 } from 'three'
+import { bench } from './bench.ts'
 import { parts, type Point } from './geometry.ts'
 import { type Flight } from './flight.ts'
 
@@ -111,7 +112,11 @@ export function createGlider() {
       const idle = f.mode === 'ready'
       const pressure = Math.min(1, f.current + f.momentum * 0.14 + Math.sin((Math.PI * f.wind) / 5.5))
       const wave = idle ? 0.17 : 0.053 + pressure * 0.09
-      plane.scale.setScalar(1 - 0.28 * Math.min(1, f.clock / 3))
+      // The chase silhouette reads at open-sea distances. Ease down to a
+      // paper-sized wingspan as the scenery comes within arm's reach.
+      const range = Math.hypot(f.x - bench.x, f.y - 6, f.z - bench.z)
+      const near = Math.max(f.benchMix, Math.min(1, Math.max(0, (11 - range) / 6)))
+      plane.scale.setScalar((1 - 0.28 * Math.min(1, f.clock / 3)) * (1 - 0.81 * near))
       plane.position.set(f.x, f.y + wave * Math.sin(t * 1.07), f.z)
       plane.rotation.set(
         f.pitch + 0.045 * Math.cos(0.92 * t),
@@ -121,7 +126,7 @@ export function createGlider() {
       )
       plane.updateMatrixWorld()
       for (const trail of trails) {
-        trail.mesh.visible = !idle
+        trail.mesh.visible = !idle && near < 0.52
         trail.update(f.clock, plane, pressure)
       }
     },

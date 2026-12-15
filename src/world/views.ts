@@ -1,4 +1,4 @@
-import { seat } from './lane.ts'
+import { seat, bench, passOffset } from './bench.ts'
 import type { Flight } from './flight.ts'
 import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import { Vector3, MathUtils } from 'three'
@@ -63,7 +63,7 @@ export const destinations = [
   { id: windView, key: 'wind', label: 'WINDMILL MEADOW', start: 'wind' },
   { id: townView, key: 'town', label: 'THE BAKERY', start: 'town' },
   { id: quayView, key: 'quay', label: 'HOMEWARD PIER', start: 'quay' },
-  { id: catView, key: 'cat', label: 'AFTERNOON NAP', start: 'town' },
+  { id: catView, key: 'cat', label: 'AFTERNOON NAP', start: 'cat' },
   { id: reefView, key: 'reef', label: 'ECHO ARCH', start: 'arch' },
   { id: whaleView, key: 'whales', label: 'WHALE SOUND', start: 'ocean' },
   { id: shotNames.length, key: 'islet', label: 'WIND CHIME ISLE', start: 'islet' },
@@ -209,4 +209,29 @@ export function catFrame(t: number, aspect: number, eye: Vector3, target: Vector
 // Limit the tracking arc beside the stair rail and the houses.
 export function photoArc(index: number) {
   return index === catView ? 0.265 : index === townView ? 0.39 : index === quayView ? 0.56 : 0
+}
+
+// Keep the glider in the lower foreground and the cat above it. The lens
+// travels along the lane as the aircraft passes, without freezing the world.
+export function benchFrame(f: Flight, aspect: number, eye: Vector3, target: Vector3, fov: number) {
+  if (!f.benchMix) return fov
+  const narrow = MathUtils.clamp((1.36 - aspect) / 0.9, 0, 1)
+  const side = f.x - bench.x
+  const along = f.z - bench.z - passOffset
+  const mix = f.benchMix
+  const distant = MathUtils.smoothstep(along, 0.2, 9)
+  const x = bench.x + side * (0.86 + 0.04 * narrow) - 0.125
+  const z = bench.z + 5.09 + 0.84 * narrow + Math.max(0, along) * 1.18
+  const y = f.y + 1.15 + 0.38 * narrow + distant * 0.84
+  // Interpolate the azimuth and range separately so a tail chase never
+  // crosses the aircraft when the two cameras face opposite directions.
+  const yaw = Math.atan2(eye.x - f.x, eye.z - f.z)
+  const delta = Math.atan2(x - f.x, z - f.z) - yaw
+  const angle = yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * mix
+  const r = MathUtils.lerp(Math.hypot(eye.x - f.x, eye.z - f.z), Math.hypot(x - f.x, z - f.z), mix)
+  eye.set(f.x + Math.sin(angle) * r, MathUtils.lerp(eye.y, y, mix), f.z + Math.cos(angle) * r)
+  target.x = MathUtils.lerp(target.x, bench.x + side * (0.6 + 0.18 * narrow), mix)
+  target.y = MathUtils.lerp(target.y, 5.24 - 0.14 * narrow + Math.max(0, f.y - 6.1) * 0.42, mix)
+  target.z = MathUtils.lerp(target.z, bench.z + 0.49 * along, mix)
+  return MathUtils.lerp(fov, 42 + 12 * narrow + 12 * distant, mix)
 }

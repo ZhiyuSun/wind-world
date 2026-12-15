@@ -1,4 +1,4 @@
-import { seat } from './lane.ts'
+import { seat } from './bench.ts'
 import {
   DataTexture,
   LinearFilter,

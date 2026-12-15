@@ -1,3 +1,12 @@
+import {
+  harbourOrigin,
+  approach as offshoreEntry,
+  startPass,
+  releasePass,
+  flyPass,
+  townFloor,
+  type Approach,
+} from './bench.ts'
 import { east, south, liftAt, windStart } from './breeze.ts'
 import { islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import type { Lighting } from './daylight.ts'
@@ -10,8 +19,7 @@ export const route = [
   { name: '风车岛', x: 63, z: -92, radius: 25, height: 22, memory: '风车转过一圈，远处的灯塔在等你。' },
   {
     name: '归航灯塔',
-    x: -51,
-    z: -18,
+    ...harbourOrigin,
     radius: 31,
     height: 33,
     memory: '灯亮了。灯塔下有一封给你的信。',
@@ -36,6 +44,10 @@ export function createFlight() {
     bank: -0.19,
     pitch: 0,
     turn: 0,
+    benchRun: '' as '' | 'approach' | 'pass',
+    benchTime: 0,
+    benchMix: 0,
+    benchIn: null as Approach | null,
     visited: 0,
     course: 'bay' as Course,
     clouds: false,
@@ -97,9 +109,13 @@ export function enterFlight(f: Flight, skip = false) {
     f.heading += bearing(f, route[0])
   }
 }
-export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet' | 'wind' | 'town' | 'quay') {
+export function launchNear(
+  f: Flight,
+  course: 'arch' | 'ocean' | 'islet' | 'wind' | 'town' | 'quay' | 'cat',
+) {
   enterFlight(f, true)
-  if (course === 'town' || course === 'quay') {
+  if (course === 'cat') startPass(f, true)
+  else if (course === 'town' || course === 'quay') {
     const pier = course === 'quay'
     const x = route[2].x + (pier ? 42 : 20),
       z = route[2].z + (pier ? 6 : 22)
@@ -122,12 +138,14 @@ export function launchNear(f: Flight, course: 'arch' | 'ocean' | 'islet' | 'wind
 }
 
 export function destination(f: Flight) {
+  if (f.benchRun === 'approach') return offshoreEntry
   if (f.course === 'arch' && f.archApproach) return approachPoint
   if (f.course !== 'bay') return excursions[f.course]
   return route[f.visited] ?? (f.away ? route[2] : undefined)
 }
 export function navigate(f: Flight, course: Course) {
   if (f.mode === 'ready') return
+  releasePass(f)
   f.course = course
   f.archApproach =
     course === 'arch' &&
@@ -136,6 +154,7 @@ export function navigate(f: Flight, course: Course) {
   f.mode = destination(f) ? 'guide' : 'manual'
 }
 export function toggleGuide(f: Flight) {
+  if (f.benchRun) return releasePass(f)
   if (f.mode === 'ready' || !destination(f)) return
   f.mode = f.mode === 'guide' ? 'manual' : 'guide'
 }
@@ -144,8 +163,6 @@ export function toggleGuide(f: Flight) {
 const obstacles = [
   [islet.x, islet.z, 11, 21, 0.59],
   [islet.x - 4, islet.z - 2, 19, 12, 0.59],
-  [-51, -18, 33, 7, 0.72],
-  [-51, -18, 24, 22, 0.75],
   [63, -92, 26, 12, 0.78],
   [63, -92, 15, 23, 0.76],
   [4.1, -6, 8.8, 3, 0.78],
@@ -156,7 +173,7 @@ const obstacles = [
   [-39, -68, 7, 3, 0.75],
 ]
 export function clearance(x: number, z: number, passage = 0) {
-  let floor = 1.35
+  let floor = Math.max(1.35, townFloor(x, z))
   for (const [cx, cz, top, radius, slope] of obstacles) {
     const d = Math.hypot(x - cx, z - cz)
     floor = Math.max(floor, top - Math.max(0, d - radius) * slope)
@@ -178,7 +195,19 @@ export function clearance(x: number, z: number, passage = 0) {
 
 function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean) {
   f.clock += dt
-  if (steer || lift) f.mode = 'manual'
+  if (steer || lift) {
+    releasePass(f)
+    f.mode = 'manual'
+  }
+  const toEntry =
+    f.benchRun === 'approach' ? Math.hypot(f.x - offshoreEntry.x, f.z - offshoreEntry.z) : Infinity
+  if (toEntry < 5) startPass(f)
+  if (f.benchRun === 'pass') {
+    flyPass(f, dt, slow)
+    if (Math.hypot(f.x - route[2].x, f.z - route[2].z) < route[2].radius) f.shores |= 4
+    return
+  }
+  f.benchMix = Math.max(0, f.benchMix - dt * 1.25)
   if (f.mode === 'intro' && f.clock >= introDuration) f.mode = 'manual'
   const distance = Math.hypot(f.x, f.z + 34)
   const offshore = clamp((distance - 105) / 140, 0, 1)
@@ -291,7 +320,12 @@ function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean)
     flow * tail * 1.65 -
     (2.3 - high * 1.7) * lift -
     (0.48 + openWater * 2) * Math.abs(f.turn)
-  const pace = slow && free && f.mode === 'manual' ? Math.max(2.45, cruise * 0.39) : cruise
+  const pace =
+    f.benchRun === 'approach'
+      ? Math.min(cruise, (slow ? 2.7 : 3.7) + toEntry * (slow ? 0.08 : 0.17))
+      : slow && free && f.mode === 'manual'
+        ? Math.max(2.45, cruise * 0.39)
+        : cruise
   const leap = f.breach >= 0 && f.breach < 4
   const windSpeed = 6 * Math.sin((Math.PI * f.wind) / 5.5)
   f.speed = approach(
@@ -307,7 +341,7 @@ function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean)
     leap ? Math.min(1 + f.breach * 5, 17) - Math.max(0, seaRange - 26) * 0.55 : 0,
   )
   const water = floor < 1.4
-  const rise = clamp((floor + (water ? 0.42 : 2.6) - f.y) * 0.32, 0, 0.84)
+  const rise = clamp((floor + (water ? 0.42 : f.benchMix > 0 ? 0.46 : 2.6) - f.y) * 0.32, 0, 0.84)
   // Lift tapers gently in the thin air. No boundary steers the aircraft.
   const climb = lift > 0 ? lift * (0.68 + high * 0.09) * clamp((178 - f.y) / 24, 0, 1) : lift * 0.68
   const updraft = flow * (5.8 - tail * 2.45) * clamp(1 + lift * 2.2, 0, 1)
@@ -364,6 +398,7 @@ function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean)
     f.course = 'bay'
     f.mode = 'manual'
   }
+  if (f.benchRun) return
   if (waypoint && Math.hypot(f.x - waypoint.x, f.z - waypoint.z) < waypoint.radius && f.y < 65) {
     f.visited++
     if (f.visited === route.length) arrive(f)

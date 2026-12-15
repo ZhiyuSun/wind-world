@@ -697,3 +697,28 @@ summary {
     width: 87px;
   }
 }
+
+#bench {
+  display: flex;
+  align-items:center;
+  gap: 8px;
+  background: #fff3d9;
+  color: #193a4d;
+  box-shadow: 0 2px 14px #193a4d36;
+  border-radius: 30px;
+  padding: 9px 16px;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing:.08em;
+  margin-bottom: 10px;
+  pointer-events:auto;
+}
+#bench svg { color: #a74924; }
+#bench kbd {
+  border: 1px solid #193a4d5e;
+  border-radius:4px;
+  padding:0 4px;
+  font: 12px/1.45 system-ui;
+}
+@media (pointer:coarse){#bench kbd {display:none}}
+@media (max-height:480px){#bench{padding:6px 12px;margin-bottom:6px}}

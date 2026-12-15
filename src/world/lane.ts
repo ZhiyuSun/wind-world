@@ -1,3 +1,4 @@
+import { seat } from './bench.ts'
 import { Group, Vector3 } from 'three'
 import { parts, type Point } from './geometry.ts'
 import { oval } from './street.ts'
@@ -7,7 +8,6 @@ const tau = Math.PI * 2
 const iron = 0x294452,
   cedar = 0x985133,
   enamel = 0xfff0cf
-export const seat = { x: 15.74, z: 18.36, y: 5.74 }
 
 function leaf(p: Batch, x: number, y: number, z: number, a: number, r: number, ink: number) {
   const dx = Math.cos(a) * r,
