@@ -1,6 +1,6 @@
 {
   "name": "wind-world",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "description": "风栖之境 · 可以停留的三维风景",
   "type": "module",

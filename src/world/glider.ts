@@ -163,10 +163,35 @@ function timetable() {
   return paper
 }
 
+// Rotate the left fold, including the pencil circle and the two blue squares,
+// around the crease from nose to root. The keel and the other wing stay put.
+function leftFold(mesh: Mesh) {
+  const points = mesh.geometry.getAttribute('position')
+  const rest = points.array.slice()
+  const axis = new Vector3(-0.135, -0.13, 2.85).normalize()
+  const v = new Vector3()
+  let previous = 0
+  return (angle: number) => {
+    if (angle === previous) return
+    previous = angle
+    for (let i = 0; i < points.count; i++) {
+      v.fromArray(rest, i * 3)
+      if (v.x >= -0.135 * (v.z + 1.97) / 2.85 - 0.001) continue
+      v.y -= 0.09
+      v.z += 1.97
+      v.applyAxisAngle(axis, angle)
+      points.setXYZ(i, v.x, v.y + 0.09, v.z - 1.97)
+    }
+    points.needsUpdate = true
+  }
+}
+
 export function createGlider() {
   const plane = foldedPaper()
   const squares = timetable()
   plane.add(squares)
+  const fold = leftFold(plane)
+  const markings = leftFold(squares)
   const white = whitePaper()
   white.name = '白色纸飞机'
   const companion = new Group()
@@ -179,8 +204,13 @@ export function createGlider() {
     group,
     plane,
     squares,
-    update(f: Flight, t: number, night = 0) {
+    update(f: Flight, t: number, night = 0, replyAge = -1) {
       const idle = f.mode === 'ready'
+      const angle = idle && replyAge > 0 && replyAge < 2.6
+        ? 0.32 * MathUtils.smoothstep(replyAge, 0, 0.85) * (1 - MathUtils.smoothstep(replyAge, 0.85, 2.6))
+        : 0
+      fold(angle)
+      markings(angle)
       const pressure = Math.min(
         1,
         f.current + f.momentum * 0.14 + Math.sin((Math.PI * f.wind) / 5.5),

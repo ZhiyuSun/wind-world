@@ -1,6 +1,8 @@
 import { depth } from '../world/arch.ts'
 import { createJournal, pages, type RecordPage, type Page } from '../world/journal.ts'
 import type { Flight } from '../world/flight.ts'
+import { bookmark, bookmarks } from '../world/welcome.ts'
+import type { Letter } from '../world/letters.ts'
 import './journal.css'
 
 function stamp(id: Page) {
@@ -79,9 +81,13 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     if (selected) list.children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     status()
   }
-  function open() {
+  function open(letter?: Letter) {
     islandAction = byId('revisit').textContent ?? ''
     journal.reload()
+    const stage = bookmark(letter, journal.records.has('wednesday'))
+    byId('bookHint').hidden = !!stage
+    byId('bookLetter').hidden = !stage
+    byId('bookmark').textContent = stage ? bookmarks[stage] : ''
     entries = Array.from(journal.records.values()).sort((a, b) => b.time - a.time)
     list.replaceChildren(
       ...entries.map(({ id }, i) => {
@@ -130,6 +136,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
   return {
     dialog,
     open,
+    departed: () => journal.records.has('departure'),
     unfolded: () => journal.records.has('wednesday'),
     atPost: () => selected?.id === 'wednesday',
     atWindow: () => selected?.id === 'keeper',

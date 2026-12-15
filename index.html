@@ -149,7 +149,7 @@
             </button>
             <button id="bayRoute" title="继续海湾航线 · 3">
               <svg viewBox="0 0 24 24"><path d="M3 12 12 4l9 8m-15-2v10h12V10m-8 10v-6h4v6" /></svg
-              >回海湾
+              ><span id="routeLabel">回海湾</span>
             </button>
           </nav>
           <div class="mission">
@@ -271,13 +271,23 @@
           <div><button id="later"></button><button id="accept"></button></div>
         </div>
       </dialog>
-      <div id="handoff" aria-live="polite"></div>
+      <div id="handoff" aria-live="polite" aria-hidden="true">
+        现在，风交给你了。
+        <small>拖动或用方向键飞行，点「去收信」可让风带路</small>
+      </div>
       <div id="stick" hidden><i></i></div>
       <dialog id="journal" aria-labelledby="journalTitle">
         <div class="binding">
           <div class="indexPage">
             <small>WIND WORLD　 /　 LOGBOOK</small>
             <h2 id="journalTitle">风行手记</h2>
+            <p id="bookHint">白帆、风车，再往前就是灯塔。飞行时点「去收信」，风会带你过去。</p>
+            <button id="bookLetter" aria-haspopup="dialog" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 5h20v14H2zM2 6l10 8L22 6M2 19l7-7m6 0 7 7" />
+              </svg>
+              <span id="bookmark"></span>
+            </button>
             <div id="pageList" role="group" aria-label="飞行记录"></div>
           </div>
           <article id="leaf">
@@ -327,7 +337,7 @@
         <p class="signature">小时候的你</p>
         <form method="dialog" id="mailForm">
           <details id="replyBox">
-            <summary>给小时候的我回一句</summary>
+            <summary>给小时候的我回一句<small>可留白</small></summary>
             <textarea
               rows="2"
               id="reply"
@@ -335,8 +345,9 @@
               aria-label="给小时候的我回一句"
               placeholder="我想告诉你……"
             ></textarea>
-            <div id="privacy">收好信后，回海风邮局展开作文。只在本机保留最近一句。</div>
+            <div id="privacy">写下的话会贴在作文背面。只在本机保留最近一句。</div>
           </details>
+          <p id="legacyHint" hidden>这是最初的来信。起飞后点「去收信」，就能收到一封可以回复的新信。</p>
           <div class="mailButtons">
             <button id="putLetter" value="keep">收好这封信</button>
             <button id="toPost" value="post" hidden>收好，回海风邮局</button>
@@ -384,6 +395,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4Z" fill="currentColor"/></svg>
             有声尾声 · 下个星期三 <small>00:24</small>
           </button>
+          <p id="backHint">背面有你的回信和一段有声尾声</p>
           <div class="essayActions">
             <button id="turnPage">翻到背面</button>
             <button id="paperFlight" hidden>折好，去海边飞</button>

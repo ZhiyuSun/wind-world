@@ -87,7 +87,7 @@ export function beacon() {
   const halo = new Mesh(
     new PlaneGeometry(1, 1),
     new ShaderMaterial({
-      uniforms: material.uniforms,
+      uniforms: { power: { value: 0 }, angle: material.uniforms.angle },
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
@@ -124,8 +124,11 @@ export function beacon() {
   return {
     shaft,
     halo,
-    update(t: number, power: number) {
-      halo.visible = shaft.visible = power > 0.001
+    update(t: number, power: number, glint = 0) {
+      shaft.visible = power > 0.001
+      const glow = power + (1 - 0.7 * power) * glint
+      halo.visible = glow > 0.001
+      halo.material.uniforms.power.value = glow
       material.uniforms.power.value = power
       material.uniforms.angle.value = 0.53 * t + 0.31
     },

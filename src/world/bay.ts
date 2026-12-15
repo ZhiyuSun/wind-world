@@ -8,6 +8,7 @@ import { observePair } from './companion.ts'
 import { seePier } from './pier.ts'
 import { photoRig } from './photo.ts'
 import { lighting } from './daylight.ts'
+import { lanternGlint } from './welcome.ts'
 import { beacon, lightScene } from './lighting.ts'
 import { columns } from './breeze.ts'
 import { createWind, thermal } from './wind.ts'
@@ -80,6 +81,7 @@ export function createBay(
     glider = createGlider()
   const keeper = keeperWindow()
   const filmPilot = createFlight()
+  let replyAt = -Infinity
   let savedLens: { fov: number; zoom: number } | undefined
   islands.town.add(keeper.group)
   let byWindow = false,
@@ -263,7 +265,7 @@ export function createBay(
     const light = lighting(hour)
     night = light.night
     illuminate(light)
-    tower.update(t, light.lamps)
+    tower.update(t, light.lamps, screenTime < 0 && !lit && !rig.active ? lanternGlint(f) : 0)
     sea.update(t, camera, light)
     horizon.update(
       t,
@@ -278,7 +280,8 @@ export function createBay(
     baking = islands.update(t, lit, light.lamps, light.hour, f.bellAge, letterPlace === 'boat')
     keeper.update(t, light.lamps, answered, motion.matches ? 0 : flash, light.hour)
     sceneMail.update(letterPlace, t, f.mailAge)
-    glider.update(f, t, night)
+    if (screenTime >= 0 || f.mode !== 'ready' || index !== 0 || motion.matches) replyAt = -Infinity
+    glider.update(f, t, night, t - replyAt)
     for (const stream of streams) stream.mesh.visible = false
     wind.mesh.visible = false
     flock.group.visible = glider.group.visible = false
@@ -315,6 +318,9 @@ export function createBay(
     setWindow(known: boolean, pulse: number) {
       answered = known
       flash = pulse
+    },
+    liftWing(t: number) {
+      replyAt = t
     },
     showSquares(value: boolean) {
       glider.squares.visible = value

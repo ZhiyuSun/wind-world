@@ -1,0 +1,114 @@
+#handoff small {
+  display: block;
+  padding: 7px 12px;
+  font: 500 clamp(12px, 1.2vw, 16px)/1.6 system-ui;
+  letter-spacing: 0.06em;
+  text-shadow:
+    0 1px 4px #072943,
+    0 0 15px #092b48;
+}
+#courses #bayRoute.waiting,
+#unfold.waiting,
+#letter.waiting {
+  color: #fff2cb;
+  border-color: #ffdd96;
+  background: #203c53b8;
+  box-shadow: 0 0 14px #ffcf7b38;
+}
+#courses #bayRoute.waiting:hover,
+#unfold.waiting:hover,
+#letter.waiting:hover {
+  color: #193d51;
+  background: #fff2cb;
+}
+#bookHint,
+#bookLetter,
+#legacyHint {
+  font: 500 13px/1.65 system-ui;
+  letter-spacing: 0.025em;
+  color: #805233;
+  margin: 0 0 14px;
+}
+#bookLetter {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 8px;
+  padding: 10px 8px;
+  border-block: 1px dashed #b3684f66;
+  border-radius: 0;
+  color: #913922;
+  background: #efd09842;
+  text-align: left;
+}
+#bookLetter svg {
+  flex: 0 0 20px;
+  width: 20px;
+}
+#bookLetter:hover {
+  background: #f7dfb4;
+}
+#replyBox {
+  padding: 10px 0 0;
+  margin: 0 0 14px;
+}
+#replyBox summary small {
+  margin-left: 10px;
+  color: #756858;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+}
+#reply {
+  background: repeating-linear-gradient(transparent 0 26px, #7499aa47 26px 27px) 0 5px;
+  line-height: 27px;
+  border: 0;
+  border-radius: 0;
+  padding: 5px 4px;
+  margin: 3px 0;
+}
+#reply::placeholder {
+  color: #697d80;
+}
+#backHint {
+  margin: 0 0 12px;
+  text-align: center;
+  font: 13px/1.5 system-ui;
+  letter-spacing: 0.06em;
+  color: #805233;
+}
+#essay.reverse #backHint {
+  display: none;
+}
+@media (max-width: 730px) {
+  #bookHint,
+  #bookLetter {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  #bookLetter {
+    padding: 6px 9px;
+  }
+}
+@media (max-height: 760px) {
+  #postcard {
+    font-size: 14px;
+    line-height: 1.65;
+    padding: 18px 24px;
+  }
+  #postcard h2 {
+    margin-top: 10px;
+  }
+  #postcard .signature {
+    margin: 5px 0;
+  }
+  #postcard .postmark {
+    width: 58px;
+    top: 16px;
+  }
+}
+@media (max-height: 475px) {
+  #handoff {
+    top: 27%;
+    font-size: 18px;
+  }
+}

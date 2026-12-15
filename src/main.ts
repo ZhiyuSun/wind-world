@@ -41,6 +41,8 @@ import { exerciseBook } from './ui/wednesday.ts'
 import { previousPage, withReply } from './world/wednesday.ts'
 import { returnLetter, parseLetter, type Letter } from './world/letters.ts'
 import { journalUI } from './ui/journal.ts'
+import { bayHint, bookmark, welcomeFlight } from './world/welcome.ts'
+import './ui/welcome.css'
 import { pilotInput } from './ui/pilot.ts'
 import { createSound } from './audio/surf.ts'
 
@@ -162,7 +164,11 @@ function syncLetter() {
 }
 function updatePaper() {
   get('summer').hidden = flying() || shot !== 0
-  get('unfold').hidden = flying() || shot !== 0 || !letter || !previousPage(letter)
+  const stage = bookmark(letter, journal.unfolded())
+  get('unfold').hidden = flying() || shot !== 0 || !stage || stage === 'reply'
+  get('unfold').classList.toggle('waiting', stage === 'front')
+  get('letter').classList.toggle('waiting', stage === 'reply')
+  get('letter').title = stage === 'reply' ? '读信，给小时候的我回一句' : '读信'
   bay?.showSquares(journal.unfolded())
 }
 function updateReply() {
@@ -170,7 +176,7 @@ function updateReply() {
   get('toPost').hidden = !canReturn
   get('putLetter').textContent = canReturn && flying() ? '收好，继续飞' : '收好这封信'
 }
-function openEssay() {
+function openEssay(back = false) {
   if (reading() || !letter) return
   const page = previousPage(letter)
   if (!page) return
@@ -179,7 +185,7 @@ function openEssay() {
   sound.wind(0, 0)
   sound.paper()
   get('paperFlight').textContent = flying() ? '折好，继续飞' : '折好，去海边飞'
-  essay.open(page)
+  essay.open(page, back)
   last = 0
 }
 function returnToPost() {
@@ -200,7 +206,13 @@ function storeLetter() {
     notice('本次回信只在页面打开期间保留。')
   }
 }
+let firstFlight = false
 const handoff = get('handoff')
+function showHandoff(visible: boolean) {
+  if (visible === handoff.classList.contains('show')) return
+  handoff.classList.toggle('show', visible)
+  handoff.setAttribute('aria-hidden', String(!visible))
+}
 const compass = document.querySelector<SVGSVGElement>('#compass')!
 const range = get('range')
 const guide = get('guide'),
@@ -334,7 +346,7 @@ function setLetter() {
   updatePaper()
 }
 
-function readLetter() {
+function readLetter(atReply = false) {
   if (!delivered || reading()) return
   syncLetter()
   time.close()
@@ -352,11 +364,12 @@ function readLetter() {
   }
   reply.value = letter?.reply ?? ''
   replyBox.hidden = !letter
-  replyBox.open = false
+  replyBox.open = !!letter
+  get('legacyHint').hidden = !!letter
   updateReply()
   sound.wind(0, 0)
   postcard.showModal()
-  postcard.scrollTop = 0
+  postcard.scrollTop = atReply ? postcard.scrollHeight : 0
   last = 0
 }
 
@@ -383,7 +396,7 @@ function refreshFlight() {
   get('courses').hidden = localRun
   guide.hidden = !active || (!destination(flight) && !localRun)
   describeCanvas()
-  handoff.classList.remove('show')
+  if (!active || flight.mode === 'guide' || localRun) showHandoff(false)
   if (!active) return
   if (flight.returning) {
     get('progress').textContent = '归帆码头　·　黄昏'
@@ -435,6 +448,10 @@ function refreshFlight() {
   for (const id of ['sky', 'ocean', 'arch'])
     get(id).setAttribute('aria-pressed', String(flight.course === id))
   get('bayRoute').hidden = bayRoute && !dest
+  get('routeLabel').textContent = letter ? '回海湾' : '去收信'
+  get('bayRoute').title = letter ? '继续海湾航线 · 3' : '沿白帆、风车飞回灯塔收信 · 3'
+  get('bayRoute').classList.toggle('waiting', !letter && flight.mode !== 'guide')
+  const invitation = !letter && bayHint(flight)
   guide.textContent = flight.mode === 'guide' ? '接管飞行' : '自动领航'
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
   range.hidden = !dest || overIsland || riding
@@ -450,8 +467,9 @@ function refreshFlight() {
     hint.textContent =
       flight.ringing < 0 ? '拉高一点，试着和黄风筝并肩飞' : '风铃还在响。去手记看看吧'
   else if (!dest) hint.textContent = '点击信封重读来信，或继续随风飞行'
-  else if (flight.mode === 'guide') hint.textContent = '正在领航，拖动或按方向键随时接管'
   else if (flight.metGulls && flight.escort > 0) hint.textContent = '海鸥正在陪你飞'
+  else if (invitation) hint.textContent = invitation
+  else if (flight.mode === 'guide') hint.textContent = '正在领航，拖动或按方向键随时接管'
   else if (!bayRoute)
     hint.textContent =
       flight.course === 'islet'
@@ -496,6 +514,7 @@ function tick(dt: number) {
     ringing,
     kiteSeen,
     nearIsland,
+    nightReturn,
     rising,
   } = flight
   const { phase, answerAt } = flight.companion
@@ -519,6 +538,7 @@ function tick(dt: number) {
     rising !== flight.rising ||
     (shot === windView && flight.clock >= 14 && flight.clock - dt < 14) ||
     nearIsland !== flight.nearIsland ||
+    nightReturn !== flight.nightReturn ||
     island !== flight.island ||
     (ringing < 0 && flight.ringing >= 0) ||
     mode !== flight.mode ||
@@ -551,22 +571,17 @@ function tick(dt: number) {
     sound.chime(1)
     if (visible) notice('看，海鸥追上来了。')
   }
-  if (
-    !flight.benchRun &&
-    flight.clock > 4.05 &&
-    flight.clock < 7.2 &&
-    !motion.matches &&
-    flight.mode !== 'guide'
-  ) {
-    handoff.textContent = '现在，风交给你了。'
-    handoff.classList.add('show')
-  } else handoff.classList.remove('show')
+  if (firstFlight) {
+    showHandoff(visible && welcomeFlight(flight, firstFlight) && !get('notice').textContent)
+    if (flight.clock >= 9 || flight.mode === 'guide' || flight.course !== 'bay') firstFlight = false
+  }
   if (homecoming !== flight.homecoming) {
     sound.chime(3)
     syncLetter()
     letter = returnLetter(flight, letter)
     setLetter()
     storeLetter()
+    refreshFlight()
     if (visible && flight.course === 'bay') readLetter()
     else if (visible) notice('信已放进右上角的信封。')
   } else if (visited !== flight.visited && flight.course === 'bay') {
@@ -748,6 +763,7 @@ function launch(withBoat = false) {
   const local = destinations.find((view) => view.id === shot)
   if (local) launchNear(flight, local.start)
   else enterFlight(flight, motion.matches)
+  firstFlight = !local && shot === 0 && !delivered && !journal.departed() && !motion.matches
   if (withBoat && shot === quayView) {
     previousTime = { ...time.clock }
     time.close()
@@ -830,8 +846,16 @@ const actions: Record<string, () => void> = {
         : '领航回岛'
       : '去岛边观景'
     sound.wind(0, 0)
-    journal.open()
+    syncLetter()
+    journal.open(letter)
     last = 0
+  },
+  bookLetter() {
+    const stage = bookmark(letter, journal.unfolded())
+    if (!stage) return
+    journal.dialog.close()
+    if (stage === 'reply') readLetter(true)
+    else openEssay(stage === 'back')
   },
   revisit() {
     if (journal.atPost()) {
@@ -978,14 +1002,18 @@ function controls() {
         letter = withReply(letter, reply.value, journal.answered())
         storeLetter()
         updatePaper()
+        if (letter.reply && !flying() && shot === 0 && event.submitter !== get('toPost'))
+          bay?.liftWing(elapsed)
       }
       if (event.submitter === get('toPost')) {
         event.preventDefault()
         postcard.close()
         returnToPost()
+        bay?.liftWing(elapsed)
+        sound.paper()
         notice(temporaryLetter ? '回信仅本次有效。点红纸飞机展开作文。' : '点一下红纸飞机，展开作文。')
       } else if (!temporaryLetter && reply.value.trim() && reply.value.trim() !== saved)
-        notice('回信收好了。下次回海风邮局，记得展开作文。')
+        notice('回信收好了。打开手记，就能展开作文。')
     },
     { signal: on },
   )
