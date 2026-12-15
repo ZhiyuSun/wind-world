@@ -109,6 +109,27 @@ export function pairInFrame(f: Flight, camera: PerspectiveCamera) {
   )
 }
 
+// Narrow screens can crop the envelope even on a straight arrival.
+// Ease the chase heading a few degrees toward it, without moving the pilot.
+// Fade back before passing abeam, or as soon as a turn takes us away.
+export function mailHeading(f: Flight, aspect: number, heading: number) {
+  if (aspect >= 1 || f.y < 92) return heading
+  const { sky } = excursions
+  const ahead = f.z - sky.z - moorings[0][2]
+  if (ahead <= 25 || ahead >= 175) return heading
+  const across = sky.x + vesselX(f.clock + f.weatherOffset, 0) - f.x
+  const delta = Math.atan2(across, ahead) - heading
+  const angle = Math.atan2(Math.sin(delta), Math.cos(delta))
+  const ease = MathUtils.smootherstep
+  const weight =
+    (1 - ease(aspect, 0.42, 1)) *
+    ease(f.y, 92, 113) *
+    ease(ahead, 25, 72) *
+    (1 - ease(ahead, 110, 175)) *
+    (1 - ease(Math.abs(angle), 0.38, 0.84))
+  return heading + angle * weight * 0.81
+}
+
 export const follow = { distance: 8.2, height: 2.32, fov: 57 }
 
 export const windView = views.length + 1

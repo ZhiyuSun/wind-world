@@ -30,6 +30,7 @@ import { createGlider } from './glider.ts'
 import {
   follow,
   scoutFrame,
+  mailHeading,
   nightFrame,
   drift,
   takeoffFrame,
@@ -194,7 +195,9 @@ export function createBay(
     const u = MathUtils.smoothstep(f.clock, 0, 2.9)
     const d = f.heading - cameraHeading
     cameraHeading += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 6.4))
-    const h = recordedHeading ?? cameraHeading
+    const h =
+      recordedHeading ??
+      (motion.matches ? cameraHeading : mailHeading(f, camera.aspect, cameraHeading))
     const dx = Math.sin(h),
       dz = -Math.cos(h)
     const narrow = MathUtils.clamp((1 - camera.aspect) * 1.85, 0, 1)

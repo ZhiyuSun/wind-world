@@ -33,6 +33,7 @@ import {
   launchNear,
   route,
   toggleGuide,
+  guideTarget,
   destination,
   navigate,
   type Course,
@@ -41,7 +42,7 @@ import { exerciseBook } from './ui/wednesday.ts'
 import { previousPage, withReply } from './world/wednesday.ts'
 import { returnLetter, parseLetter, type Letter } from './world/letters.ts'
 import { journalUI } from './ui/journal.ts'
-import { bayHint, bookmark, welcomeFlight } from './world/welcome.ts'
+import { bayHint, bookmark, sightseeing, welcomeFlight } from './world/welcome.ts'
 import './ui/welcome.css'
 import { pilotInput } from './ui/pilot.ts'
 import { createSound } from './audio/surf.ts'
@@ -401,6 +402,14 @@ function refreshFlight() {
   get('slow').hidden = !active
   const localRun = !!flight.benchRun || flight.returning
   get('bench').hidden = !nearBench(flight) || localRun
+  const companion = flight.companion.phase
+  get('bench').classList.toggle(
+    'secondary',
+    flight.mode === 'guide' ||
+      (!letter && !flight.visited) ||
+      companion === 'joining' ||
+      companion === 'beside',
+  )
   get('courses').hidden = localRun
   guide.hidden = !active || (!destination(flight) && !localRun)
   describeCanvas()
@@ -429,6 +438,9 @@ function refreshFlight() {
     return
   }
   const dest = destination(flight)
+  const sight = sightseeing(flight)
+  const turning =
+    flight.mode === 'guide' && flight.course === 'sky' && flight.skyApproach === 'return'
   const overIsland =
     flight.island && flight.nearIsland && flight.mode === 'manual' && flight.course === 'bay'
   const bayRoute = flight.course === 'bay'
@@ -437,36 +449,49 @@ function refreshFlight() {
     bayRoute &&
     !overIsland &&
     (flight.rising || (shot === windView && flight.clock < 14))
-  get('place').textContent = riding
-    ? flight.rising
-      ? '上升气流'
-      : '风车草坡'
-    : overIsland
-      ? excursions.islet.name
-      : (dest?.name ?? '自由飞行')
-  get('progress').textContent = riding
-    ? '风的形状　·　自由飞行'
-    : overIsland
-      ? '地图之外　·　自由探索'
-      : !bayRoute
-        ? '风的邀请　·　自由探索'
-        : flight.visited < route.length
-          ? '海风来信　0' + (flight.visited + 1) + ' / 03'
-          : '海风来信　·　已送达'
-  for (const id of ['sky', 'ocean', 'arch'])
-    get(id).setAttribute('aria-pressed', String(flight.course === id))
+  let place: string = dest?.name ?? '自由飞行'
+  let progress =
+    flight.visited < route.length
+      ? '海风来信　0' + (flight.visited + 1) + ' / 03'
+      : '海风来信　·　已送达'
+  if (sight) {
+    place = excursions[sight].name
+    progress = '已抵达　·　自由飞行'
+  } else if (riding) {
+    place = flight.rising ? '上升气流' : '风车草坡'
+    progress = '风的形状　·　自由飞行'
+  } else if (overIsland) {
+    place = excursions.islet.name
+    progress = '地图之外　·　自由探索'
+  } else if (!bayRoute) {
+    progress = turning ? '风的邀请　·　靠近云底' : '风的邀请　·　自由探索'
+  }
+  get('place').textContent = place
+  get('progress').textContent = progress
+  for (const id of ['sky', 'ocean', 'arch', 'bayRoute']) {
+    const selected = id === 'bayRoute' ? bayRoute : flight.course === id
+    get(id).setAttribute('aria-pressed', String(selected && flight.mode === 'guide'))
+  }
   get('bayRoute').hidden = bayRoute && !dest
   get('routeLabel').textContent = letter ? '回海湾' : '去收信'
   get('bayRoute').title = letter ? '继续海湾航线 · 3' : '沿白帆、风车飞回灯塔收信 · 3'
   get('bayRoute').classList.toggle('waiting', !letter && flight.mode !== 'guide')
-  const invitation = !letter && bayHint(flight)
+  const invitation = (!letter || companion === 'joining') && bayHint(flight)
   guide.textContent = flight.mode === 'guide' ? '接管飞行' : '自动领航'
   button('guide', flight.mode === 'guide', guide.textContent, 'G')
-  range.hidden = !dest || overIsland || riding
+  range.hidden = !dest || overIsland || riding || !!sight
   compass.toggleAttribute('hidden', range.hidden)
-  if (flight.companion.phase === 'beside')
-    hint.textContent =
-      flight.companion.answerAt < 0 ? '按住 Shift 或点慢飞，试着等一等它' : '它也慢了下来。'
+  if (sight === 'sky') hint.textContent = '点「慢飞」，和邮船同行一会儿'
+  else if (sight === 'ocean')
+    hint.textContent = flight.sawLeap ? '慢飞一会儿，听听鲸的呼吸' : '在这里低飞一会儿，留意水面'
+  else if (turning) hint.textContent = '先绕到云下，再迎着邮船爬升'
+  else if (companion === 'beside')
+    hint.textContent = flight.companion.sawWave
+      ? '它朝你摇了两下翅膀。'
+      : flight.companion.answerAt < 0
+        ? '点「慢飞」或按住 Shift，等等它'
+        : '它也慢了下来。留意它的翅膀。'
+  else if (companion === 'joining' && invitation) hint.textContent = invitation
   else if (flight.rising && flight.mode === 'manual') hint.textContent = '松手乘风，持续向一侧转弯可盘旋'
   else if (riding) hint.textContent = '朝盘旋的海鸟飞，试着松开手'
   else if (flight.wind > 0) hint.textContent = '顺着这阵风，松开手也能爬升'
@@ -495,7 +520,7 @@ function refreshFlight() {
 
 function updateCompass() {
   if (range.hidden) return
-  const current = destination(flight)
+  const current = guideTarget(flight)
   if (!current) return
   compass.style.transform = 'rotate(' + bearing(flight, current) + 'rad)'
   const vertical = flight.course === 'bay' ? 0 : current.height - flight.y
@@ -513,6 +538,8 @@ function tick(dt: number) {
     breach,
     passage,
     archApproach,
+    skyApproach,
+    sawLeap,
     away,
     homecoming,
     clouds,
@@ -529,6 +556,7 @@ function tick(dt: number) {
   const bellAge = flight.bellAge,
     returning = flight.returning,
     benchRun = flight.benchRun,
+    sight = sightseeing(flight),
     near = nearBench(flight)
   advanceFlight(flight, dt, pilot.turn(), pilot.lift(), pilot.slow())
   if (flight.bellAge >= 0 && (bellAge < 0 || flight.bellAge < bellAge))
@@ -539,6 +567,9 @@ function tick(dt: number) {
   if (returning) time.set(returnHour(flight.returnTime), true)
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
+    sight !== sightseeing(flight) ||
+    skyApproach !== flight.skyApproach ||
+    sawLeap !== flight.sawLeap ||
     phase !== flight.companion.phase ||
     answerAt !== flight.companion.answerAt ||
     benchRun !== flight.benchRun ||
@@ -703,7 +734,9 @@ function render(now: number) {
       noticed = true
       refreshWindow()
     }
+    const sawWave = flight.companion.sawWave
     bay.observePair(flight, dt)
+    if (!sawWave && flight.companion.sawWave) refreshFlight()
     if (!flight.sawPier && bay.seesPier(flight)) flight.sawPier = true
     if (dt > 0 && !reading()) observeStory(dt)
     journal.record(flight)

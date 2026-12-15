@@ -7,6 +7,19 @@
     0 1px 4px #072943,
     0 0 15px #092b48;
 }
+#bench.secondary:not(:hover):not(:focus-visible) {
+  color: #fff8e9;
+  background: #0d3958a6;
+  box-shadow: inset 0 0 0 1px #fff5;
+  backdrop-filter: blur(10px);
+  font-weight: 500;
+}
+#bench.secondary:not(:hover):not(:focus-visible) svg {
+  color: #ffd494;
+}
+#bench.secondary kbd {
+  border-color: currentColor;
+}
 #courses #bayRoute.waiting,
 #unfold.waiting,
 #letter.waiting {
@@ -127,5 +140,89 @@
   #handoff {
     top: 27%;
     font-size: 18px;
+  }
+}
+
+/* Leave the centre of short landscape screens clear for both wings. */
+@media (min-width: 521px) and (max-width: 920px) and (max-height: 480px) {
+  #world:not(.framing) #flight:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  #courses {
+    order: 1;
+    margin: 8px 0 0;
+  }
+  #courses svg {
+    display: none;
+  }
+  #courses button {
+    font-size: 12px;
+    padding: 0 8px;
+    letter-spacing: 0;
+  }
+  #hint {
+    margin-top: 4px;
+  }
+}
+@media (min-width: 521px) and (max-width: 639px) and (max-height: 480px) {
+  #world:not(.framing) footer:has(#flight:not([hidden])) {
+    gap: 4px;
+  }
+  #courses button {
+    padding: 0 5px;
+  }
+  .travel {
+    gap: 4px;
+  }
+  .travel > .flightBtn {
+    font-size: 12px;
+    padding: 0 6px;
+    letter-spacing: 0;
+  }
+  #hint {
+    max-width: 226px;
+  }
+}
+@media (max-width: 350px) {
+  .travel > .flightBtn {
+    padding: 0 6px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+
+/* On a short portrait phone the bench would sit over the left wing.
+   Give it the empty end of the compass row instead. */
+@media (max-width: 520px) and (max-height: 700px) and (orientation: portrait) {
+  #world:not(.framing) footer:has(#flight:not([hidden])) {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  #flight {
+    position: relative;
+  }
+  #bench {
+    position: absolute;
+    right: 0;
+    bottom: 26px;
+    padding: 0 10px;
+    height: 36px;
+    font-size: 12px;
+    gap: 4px;
+    margin: 0;
+  }
+  #bench kbd {
+    display: none;
+  }
+  #flight .mission,
+  #flight .destination {
+    gap: 7px;
+  }
+}
+@media (max-width: 355px) and (max-height: 700px) and (orientation: portrait) {
+  #bench svg {
+    display: none;
   }
 }

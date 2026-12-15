@@ -1,4 +1,4 @@
-import { bearing, route, type Flight } from './flight.ts'
+import { bearing, excursions, route, type Flight } from './flight.ts'
 import type { Letter } from './letters.ts'
 import { previousPage } from './wednesday.ts'
 
@@ -28,6 +28,16 @@ export function welcomeFlight(f: Flight, first: boolean) {
   )
 }
 
+// Once the guide lets go, give the encounter a few seconds on the HUD
+// before pointing back to the next letter landmark. Never lock the controls.
+export function sightseeing(f: Flight) {
+  if (f.course !== 'bay' || f.mode !== 'manual' || f.returning || f.benchRun) return
+  const { sky, ocean } = excursions
+  if (f.balloons && f.y > 99 && Math.hypot(f.x - sky.x, f.z - sky.z + 28) < 78) return 'sky'
+  if (f.whales && f.y < 52 && Math.hypot(f.x - ocean.x, f.z - ocean.z) < ocean.radius)
+    return 'ocean'
+}
+
 export function bayHint(f: Flight) {
   if (f.course !== 'bay' || f.homecoming || f.benchRun || f.returning) return
   if (f.mode === 'guide') {
@@ -36,9 +46,16 @@ export function bayHint(f: Flight) {
     return f.nightReturn ? '窗里还亮着灯，信就在那里' : '绕过风车，去灯塔下收信'
   }
   if (f.mode !== 'manual') return
-  if (f.companion.phase === 'joining') return '看右边，有架白纸飞机正追上来'
-  if (f.visited === 2) return '朝灯塔飞低一点，那里有一封你的信'
-  if (f.visited === 1 && !f.metGulls && f.companion.phase === 'waiting')
+  if (f.companion.phase === 'joining') return '右边有架白纸飞机，点「慢飞」等它靠近'
+  if (f.visited === 2 && f.y < 65) return '朝灯塔飞低一点，那里有一封你的信'
+  if (
+    f.visited === 1 &&
+    f.y < 32 &&
+    !f.whales &&
+    !f.balloons &&
+    !f.metGulls &&
+    f.companion.phase === 'waiting'
+  )
     return '靠近浪尖飞一会儿，海鸥会跟上来'
   if (f.visited || f.balloons || f.whales || f.clouds) return '想回海湾时，点「去收信」让风带路'
 }

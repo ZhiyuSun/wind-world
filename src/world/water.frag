@@ -126,6 +126,10 @@ float cloudField(vec3 pos, float footprint, out float h) {
   float lift;
   float mass=cloudMass(cloudUV(pos),b,lift);
   h=(pos.y-77.-lift)/26.;
+  // The remaining normalized texture samples contribute at most .30.
+  // Skip them only if even that upper bound leaves density exactly zero.
+  float threshold = .336 + .439*h*h + max(-h,0.)*.35;
+  if (mass + .30 <= threshold) return 0.;
   // Let distant detail converge to its mean as the sampling footprint grows.
   // The finest folds are ~0.9 m across, the large curls ~5.7 m.
   vec3 lod = max(vec3(0.),vec3(1.0,2.4,3.6)+log2(footprint*.053));
@@ -147,9 +151,9 @@ vec3 deck(vec3 ray, float depth, vec3 background) {
   // (cloud ceiling, far range or a silhouette) only clips the last cell,
   // instead of sliding every foreground sample on shallow rays.
   float nearT=a;
-  vec3 grain=fract(gl_FragCoord.xyx*vec3(.1031,.1030,.0973));
-  grain+=dot(grain,grain.yzx+33.33);
-  float jitter=fract((grain.x+grain.y)*grain.z);
+  // Spread adjacent samples over the cell rather than clumping the
+  // same offset across a patch of sunset. No frame-dependent shimmer.
+  float jitter=fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
   float trans = 1.;
   vec3 light = vec3(0.);
   for(int i=0;i<51;i++){
@@ -356,7 +360,9 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
 void main(){
   vec4 dir = uClipToView * vec4(vScreen*2.-1.,1.,1.);
   vec3 ray = normalize(mat3(uViewToWorld)*dir.xyz);
-  vec3 c = sky(ray,true);
+  // The sea fully replaces the sky below -.042. Keep a small overlap
+  // for texture derivatives across the horizon on low-resolution screens.
+  vec3 c = ray.y < -.055 ? vec3(0.) : sky(ray,true);
   float depth = 1e6;
   if (ray.y < -.0001) {
     float distanceToWater = cameraPosition.y / max(.001,-ray.y);

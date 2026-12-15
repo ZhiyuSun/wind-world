@@ -19,7 +19,7 @@ test('a single first-flight cue leaves steering, the white plane and free explor
   advanceFlight(f, 4.1)
   assert.equal(welcomeFlight(f, true), false)
   for (let i = 0; i < 150 && f.companion.phase === 'waiting'; i++) advanceFlight(f, 0.1)
-  assert.match(bayHint(f), /白纸飞机/)
+  assert.match(bayHint(f), /白纸飞机.*慢飞/)
   assert.equal(f.mode, 'manual')
   navigate(f, 'ocean')
   assert.equal(bayHint(f), undefined)

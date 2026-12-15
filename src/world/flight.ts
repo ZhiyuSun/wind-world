@@ -73,6 +73,7 @@ export function createFlight() {
     metGulls: false,
     departed: false,
     shores: 0,
+    skyApproach: 'direct' as 'direct' | 'return' | 'align',
     archApproach: false,
     passage: 0,
     inside: false,
@@ -155,11 +156,36 @@ export function destination(f: Flight) {
   if (f.course !== 'bay') return excursions[f.course]
   return route[f.visited] ?? (f.away ? route[2] : undefined)
 }
+
+// The fleet lies beyond the discovery radius. From the strait, crossing
+// that radius on the way home would leave the ship behind the pilot.
+// Return below the moorings, then climb on the same line as a bay launch.
+const skyEntry = { x: 0, z: -88, height: 56 }
+function needsSkyEntry(f: Flight) {
+  const { sky } = excursions
+  // Allow enough runway to clear 105 m at the normal climb gradient.
+  const ahead = f.z - sky.z
+  const line = Math.atan2(sky.x - f.x, ahead)
+  return (
+    ahead < 145 ||
+    (ahead - sky.radius) * 0.65 < 105 - f.y ||
+    line < 0.14 ||
+    line > 0.26 ||
+    Math.abs(bearing(f, sky)) > 1.2
+  )
+}
+
+export function guideTarget(f: Flight) {
+  if (f.mode === 'guide' && f.course === 'sky' && f.skyApproach === 'return') return skyEntry
+  return destination(f)
+}
+
 export function navigate(f: Flight, course: Course) {
   if (f.mode === 'ready') return
   releaseReturn(f)
   releasePass(f)
   f.course = course
+  f.skyApproach = course !== 'sky' ? 'direct' : needsSkyEntry(f) ? 'return' : 'align'
   f.archApproach =
     course === 'arch' &&
     !f.passage &&
@@ -170,6 +196,7 @@ export function toggleGuide(f: Flight) {
   if (f.returning) return releaseReturn(f)
   if (f.benchRun) return releasePass(f)
   if (f.mode === 'ready' || !destination(f)) return
+  if (f.mode !== 'guide' && f.course === 'sky') return navigate(f, 'sky')
   f.mode = f.mode === 'guide' ? 'manual' : 'guide'
 }
 
@@ -270,10 +297,29 @@ function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean)
     f.driftX = c * swing
     f.driftZ = s * swing
   }
-  const target = destination(f)
+  if (
+    f.course === 'sky' &&
+    f.skyApproach === 'return' &&
+    f.mode === 'guide' &&
+    f.y >= 48 &&
+    Math.hypot(f.x - skyEntry.x, f.z - skyEntry.z) < 23
+  )
+    f.skyApproach = 'align'
+  const target = guideTarget(f)
   const guided = f.mode !== 'manual'
   if (guided && target) {
-    const angle = bearing(f, target)
+    let angle = bearing(f, target)
+    if (f.course === 'sky' && f.skyApproach === 'align') {
+      // Intercept the lane gradually, then glide between the gondola
+      // and the nearer balloon even if the player leaves the stick alone.
+      const ahead = f.z - target.z
+      // Look 23 m along a line that passes 1.7 m east of the waypoint
+      // and continues at a slope of 0.214 m east per metre north.
+      const lead = clamp(ahead, 1, 23)
+      const across = target.x + 1.7 - f.x - 0.214 * (ahead - lead)
+      const blend = clamp((140 - ahead) / 26, 0, 1)
+      angle += blend * wrap(Math.atan2(across, lead) - f.heading - angle)
+    }
     steer = clamp(angle * 1.65, -1, 1)
     if (f.mode === 'intro') steer = clamp(steer, -0.32, 0.32)
     const maxLift = f.course === 'sky' ? 1 : 0.72
@@ -398,7 +444,10 @@ function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean)
   } else if (f.y > 6 || guided || !water || f.skim < 2) f.skim = 0
   // Discoveries are spatial, even when no guide was selected. A detour
   // never erases previous stops. Release the controls on arrival.
-  const atSky = f.y >= 105 && Math.hypot(f.x - sky.x, f.z - sky.z) < sky.radius
+  const atSky =
+    f.y >= 105 &&
+    Math.hypot(f.x - sky.x, f.z - sky.z) < sky.radius &&
+    !(f.mode === 'guide' && f.course === 'sky' && f.skyApproach === 'return')
   const atOcean = f.y < 52 && Math.hypot(f.x - ocean.x, f.z - ocean.z) < ocean.radius
   if (atSky && !f.balloons) {
     f.skyFirst = !f.whales

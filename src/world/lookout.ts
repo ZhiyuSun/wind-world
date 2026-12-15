@@ -60,7 +60,11 @@ export function scoutFlight() {
       // The cut ends while they are still travelling together. Skip only
       // the encounter timeout on this private pilot, including direct seeks.
       if (paired) pilot.companion.holdFormation = true
-      if (key === 'sky') navigate(pilot, 'sky')
+      if (key === 'sky') {
+        navigate(pilot, 'sky')
+        // Preserve the original approach and its timing in the score.
+        pilot.skyApproach = 'direct'
+      }
       heading = pilot.clock >= 5 ? pilot.heading : 0
     }
     while (steps < target) {
