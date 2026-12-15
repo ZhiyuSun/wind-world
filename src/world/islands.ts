@@ -7,6 +7,8 @@ import { meadow } from './meadow.ts'
 import { swell } from './breeze.ts'
 import { Group } from 'three'
 import { parts, type Point } from './geometry.ts'
+import { windowGlow } from './windowGlow.ts'
+import { sprigs } from './sprigs.ts'
 import { sunlight } from './sunlight.ts'
 import { route } from './flight.ts'
 
@@ -23,11 +25,18 @@ function settlement(town: boolean) {
   const group = new Group()
   const batch = parts()
   const { quad, tri, beam, box, finish } = batch
+  const grow = town ? sprigs(batch) : undefined
+  const shine = town ? windowGlow() : undefined
   const panes = [parts(), parts(), parts()]
-  function windowLight(x: number, y: number, z: number, w: number, h: number, d: number) {
+  function windowLight(x: number, y: number, z: number, side: number, gable: boolean) {
     const index = Math.abs(Math.floor(x * 17 + y * 9 + z * 3)) % 5
     if (index === 4) return
-    panes[index % 3].box(x, y, z, w, h, d, [0xffca68, 0xffe8a3, 0xffa951][index % 3])
+    shine?.place(x, y, z, side, gable, index % 3)
+    panes[index % 3].box(
+      x, y, z,
+      gable ? 0.702 : 0.006, gable ? 1.1 : 1.13, gable ? 0.006 : 0.78,
+      [0xffca68, 0xffe8a3, 0xffa951][index % 3],
+    )
   }
   let seed = town ? 153 : 529
   function rand() {
@@ -80,6 +89,7 @@ function settlement(town: boolean) {
 
   // Low, overlapping foliage lobes give the village a softer silhouette.
   function foliage(x: number, y: number, z: number, r: number, h: number, ink: number) {
+    if (town) batch.coat('crown')
     const start = rand() * tau
     const rows: Point[][] = []
     for (let k = 0; k < 3; k++) {
@@ -98,6 +108,10 @@ function settlement(town: boolean) {
       for (let k = 0; k < 2; k++)
         quad(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i], ink, 0.53 + 0.27 * k + sun)
       tri(rows[2][i], rows[2][j], [x - r * 0.14, y + h, z + r * 0.12], ink, 1.1 + sun)
+    }
+    if (grow) {
+      grow(x, y, z, r, h, ink)
+      batch.coat('plain')
     }
   }
 
@@ -126,6 +140,7 @@ function settlement(town: boolean) {
         j < 7
           ? 0.91 + 0.12 * rand() + 0.07 * Math.sin((tau * i) / n)
           : 0.78 + 0.35 * Math.sin((tau * i) / n) + rand() * 0.15
+      if (town && (j === 0 || j === 7)) batch.coat(j ? 'plain' : 'grass')
       quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), c, light)
     }
     const [x, , z] = point(i, 9)
@@ -162,6 +177,7 @@ function settlement(town: boolean) {
   // the tower. Keep the plant scatter clear of them.
   const path: number[][] = []
   function lane(nodes: number[][], width: number) {
+    if (town) batch.coat('stone')
     for (let j = 1; j < nodes.length; j++) {
       const [x, z] = nodes[j - 1],
         dx = nodes[j][0] - x,
@@ -204,6 +220,7 @@ function settlement(town: boolean) {
         }
       }
     }
+    if (town) batch.coat('plain')
   }
   if (town) {
     lane(
@@ -265,7 +282,9 @@ function settlement(town: boolean) {
       r = w * 0.57
     // The stone base extends down the slope. Bright reveals on the windows
     // and dark strips below the eaves keep the facade legible at a distance.
+    if (town) batch.coat('masonry')
     box(x, y - 1.23, z, w + 0.48, 3.16, d + 0.48, 0xbda781)
+    if (town) batch.coat('stone')
     box(x, y + 0.25, z, w + 0.66, 0.19, d + 0.66, 0xe7cd9e)
     const doorZ = z + d / 2
     // Short flights of stone steps meet each downhill entrance.
@@ -305,15 +324,20 @@ function settlement(town: boolean) {
           (row + i) % 3 ? 0xb8a185 : 0xccb999,
         )
       }
+    if (town) batch.coat('lime')
     box(x, y + h * 0.5, z, w, h, d, wall)
+    if (town) batch.coat('plain')
     box(x, eave - 0.2, z, w + 0.04, 0.38, d + 0.04, 0x926047)
     for (const s of [-1, 1]) {
       const front = z + s * d * 0.5
+      if (town) batch.coat('lime')
       tri([x - w * 0.5, eave, front], [x + w * 0.5, eave, front], [x, ridge, front], wall, 0.92)
+      if (town) batch.coat('plain')
       if (x !== 18 || s < 0) box(x, ridge - 0.84, front, 0.58, 0.69, 0.09, iron)
       const a = z - d * 0.5 - 0.36,
         b = z + d * 0.5 + 0.36
       const end = x + s * r
+      if (town) batch.coat('clay')
       quad(
         [x, ridge, a],
         [x, ridge, b],
@@ -336,6 +360,7 @@ function settlement(town: boolean) {
             s === 1 ? 0.56 : 0.97,
           )
         }
+      if (town) batch.coat('plain')
       // Overhanging verge, gutters and rain pipe.
       beam([x, ridge, front + s * 0.37], [end, eave - 0.13, front + s * 0.37], 0.088, 0xf3804b)
       box(end - s * 0.25, eave - h * 0.51, front, 0.12, h, 0.12, 0x4b6467)
@@ -364,7 +389,7 @@ function settlement(town: boolean) {
             box(wx, wy - (door ? 0.24 : 0), f, 0.91, door ? 1.91 : 1.32, 0.16, chalk)
             box(wx, wy - (door ? 0.24 : 0), f, 0.72, door ? 1.74 : 1.13, 0.2, door ? shutter : iron)
             if (!door) {
-              windowLight(wx, wy, f + s * 0.102, 0.702, 1.1, 0.006)
+              windowLight(wx, wy, f + s * 0.102, s, true)
               box(wx, wy, f, 0.045, 1.13, 0.23, chalk)
               box(wx, wy + 0.17, f, 0.73, 0.046, 0.23, chalk)
               for (const l of [-1, 1]) box(wx + l * 0.58, wy, f, 0.27, 1.2, 0.12, shutter)
@@ -394,7 +419,7 @@ function settlement(town: boolean) {
           const wy = y + 1.53 + j * 2.34
           box(x + s * w * 0.5, wy, z + d * u, 0.14, 1.39, 1.04, chalk)
           box(x + s * w * 0.5, wy, z + d * u, 0.18, 1.17, 0.8, 0x325569)
-          windowLight(x + s * (w * 0.5 + 0.092), wy, z + d * u, 0.006, 1.13, 0.78)
+          windowLight(x + s * (w * 0.5 + 0.092), wy, z + d * u, s, false)
           box(x + s * w * 0.5, wy, z + d * u, 0.2, 1.16, 0.068, chalk)
         }
     }
@@ -434,9 +459,11 @@ function settlement(town: boolean) {
     // Lantern, gallery, iron rail, tapered masonry and a copper-capped roof.
     const y = summit
     occupied.push([0, 0, 4.4])
+    batch.coat('lime')
     ring(0, y - 0.6, 0, 3.16, 1.24, 2.78, 0xb39b7a)
     for (let j = 0; j < 4; j++)
       ring(0, y + 0.64 + 2.93 * j, 0, 2.76 - 0.26 * j, 2.93, 2.5 - 0.26 * j, j % 2 ? red : chalk)
+    batch.coat('plain')
     for (let i = 0; i < 4; i++) {
       const yy = y + 1.97 + i * 2.96,
         zz = 2.65 - i * 0.26
@@ -505,8 +532,10 @@ function settlement(town: boolean) {
       for (const k of [-1, 1]) if (i % 3 === 0) box(x, y + 0.33, 6 + k * 1.4, 0.13, 0.98, 0.13, iron)
     }
     for (const k of [-1, 1]) beam([25.48, 4.96, 6 + k * 1.4], [30.2, 2.08, 6 + k * 1.4], 0.071, iron)
+    batch.coat('timber')
     for (let i = 0; i < 27; i++)
       box(30.2 + i * 0.52, 1.32, 6, 0.5, 0.22, 3.4, pick([0xbc7d49, 0xd09560, 0xcd9257]))
+    batch.coat('plain')
     for (let i = 0; i < 6; i++)
       for (const s of [-1, 1]) {
         const x = 30.2 + i * 2.69,
@@ -600,7 +629,12 @@ function settlement(town: boolean) {
     if (tall) {
       const color = pick([0x175e54, 0x13635c, 0x184f47])
       foliage(x, y + 0.4, z, 0.78, h * 0.72, color)
+      if (town) batch.coat('crown')
       crown(x - 0.07, y + h * 0.39, z, 0.64, h * 0.66, color, 7)
+      if (grow) {
+        grow(x - 0.07, y + h * 0.39, z, 0.64, h * 0.66, color, true)
+        batch.coat('plain')
+      }
     } else {
       const color = pick([0x4c9139, 0x619c2c, 0x25724c, 0x397f43])
       foliage(x, y + h * 0.19, z, h * 0.49, h * 0.82, color)
@@ -622,6 +656,8 @@ function settlement(town: boolean) {
   light.visible = false
   light.userData.emissive = true
   light.material.transparent = true
+  const spill = shine?.finish()
+  if (spill) group.add(spill.mesh)
   const windows = panes.map((p) => {
     const m = p.finish()
     m.userData.emissive = true
@@ -633,28 +669,31 @@ function settlement(town: boolean) {
   const field = meadow(radius, ground, occupied, path, town)
   group.add(field.mesh)
   const village = finish()
-  const lightStreet = sunlight(village, town, radius)
+  const lightStreet = sunlight(village, town, radius, town ? field.mesh : undefined, shop?.awningY)
   group.add(village, light)
   return {
     group,
     update(t: number, lit: boolean, lamps: number, hour: number, bellAge = -1, together = false) {
       pier?.update(t, bellAge)
-      lightStreet(lamps, t)
+      let canopy = 0
       kitten?.update(t)
       lace?.update(t, swell(group.position.x + 11, group.position.z + 11, t))
       let kitchen = false
       if (shop && port) {
         const state = shopHours(hour, together)
+        canopy = state.canopy
         kitchen = state.kitchen
         shop.update(state, together)
         port.update(t, hour, lamps, state.oven)
       }
+      lightStreet(lamps, t, hour, canopy)
       if (laundry) laundry.update(t, hour, swell(group.position.x + 11, group.position.z + 12, t))
       field.update(t)
       if (town) {
         light.visible = lit || lamps > 0
         light.material.opacity = lit ? 1 : lamps
       }
+      spill?.update(lamps, t)
       windows.forEach((m, i) => {
         m.material.opacity = Math.max(0, Math.min(1, lamps * 2.1 - i * 0.52))
         m.visible = m.material.opacity > 0

@@ -1,4 +1,5 @@
 import { columns, centerX, centerZ, swell } from './breeze.ts'
+import { harbourOrigin } from './bench.ts'
 import { inbound } from './arch.ts'
 import { archReef } from './waters.ts'
 import {
@@ -246,7 +247,8 @@ export function createFlock() {
   )
   wing.tri([0.087, 0.21, 0.78], [0.218, 0.184, 0.81], [0.317, 0.125, 0.974], 0x384d67)
   const left = wing.finish()
-  const flock = Array.from({ length: 18 + 6 * columns.length }, (_, i) => {
+  const offshore = 18 + 6 * columns.length
+  const flock = Array.from({ length: offshore + 3 }, (_, i) => {
     const bird = new Group(),
       a = left.clone(),
       b = left.clone()
@@ -258,11 +260,30 @@ export function createFlock() {
   })
   return {
     group,
-    update(t: number, f: Flight, eye: Vector3, lift = 1) {
+    update(t: number, f: Flight, eye: Vector3, lift = 1, night = 0) {
       flock.forEach(({ bird, a, b }, i) => {
         const beat = 0.142 + 0.355 * Math.max(0, Math.sin(t * 1.1 + i))
         a.rotation.x = beat * Math.sin(t * 4.67 + i * 1.75)
         b.rotation.x = -a.rotation.x
+        // Three gulls bank beyond the bakery. Stay clear of the tower and
+        // give the last flight its empty horizon.
+        if (i >= offshore) {
+          const k = i - offshore
+          const distance = Math.hypot(eye.x - harbourOrigin.x, eye.z - harbourOrigin.z)
+          const amount = (1 - night) * lift * (1 - MathUtils.smoothstep(distance, 47, 86))
+          bird.visible = amount > 0.001
+          if (!bird.visible) return
+          const angle = t * 0.23 - k * 0.21 - 0.79
+          const radius = 12.7 + 1.23 * k
+          bird.position.set(
+            harbourOrigin.x + 29 + radius * Math.sin(angle),
+            17.6 + 1.02 * k + 1.64 * Math.sin(angle * 2 + k * 0.9),
+            harbourOrigin.z - 6.1 - radius * Math.cos(angle),
+          )
+          bird.scale.setScalar(amount * (0.91 + 0.13 * k))
+          bird.rotation.set(-0.23, Math.PI - angle, -0.14 * Math.cos(angle * 2 + k * 0.9), 'YXZ')
+          return
+        }
         if (i >= 18) {
           const col = Math.floor((i - 18) / 6)
           const x = centerX(col, eye.x),

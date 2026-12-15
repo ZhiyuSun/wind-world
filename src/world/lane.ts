@@ -132,6 +132,7 @@ export function garden(p: Batch, ground: (x: number, z: number) => number) {
     p.box(a, y + 0.241, z, 0.092, 0.072, 0.589, cedar)
     p.box(a, y - 0.079, z, 0.089, 0.087, 0.641, iron)
   }
+  p.coat('timber')
   for (let j = 0; j < 5; j++) {
     p.box(x, y - 0.034, z - 0.244 + j * 0.121, 1.89, 0.067, 0.107, j % 2 ? 0xe69a51 : 0xd58344)
     if (j < 4) {
@@ -140,6 +141,7 @@ export function garden(p: Batch, ground: (x: number, z: number) => number) {
       for (const s of [-1, 1]) p.box(x + s * 0.777, v, z - 0.223 - 0.026 * j, 0.032, 0.029, 0.026, iron)
     }
   }
+  p.coat('leaf')
   // Speckled new growth breaks up the outline of the orange tree.
   for (let j = 0; j < 630; j++) {
     const a = j * 2.4,
@@ -152,6 +154,7 @@ export function garden(p: Batch, ground: (x: number, z: number) => number) {
     leaf(p, tx, ty, tz, a + 0.67, 0.127 + 0.133 * rnd(), tone[j % 3])
     if (j % 22 === 0) oval(p, tx, ty - 0.058, tz, 0.088, 0.097, 0.092, 0xff9711, 6)
   }
+  p.coat('plain')
   for (let i = 0; i < 610; i++) {
     const a = rnd(),
       b = rnd()

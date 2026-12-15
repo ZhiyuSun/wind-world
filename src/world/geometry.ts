@@ -10,6 +10,21 @@ import {
 
 export type Point = [number, number, number]
 
+// Optional surface IDs let a single draw keep local finishes and moving tips.
+// Unmarked batches do not allocate an extra attribute.
+export const surface = {
+  plain: 0,
+  grass: 1,
+  lime: 2,
+  clay: 3,
+  timber: 4,
+  leaf: 5,
+  stone: 6,
+  crown: 7,
+  masonry: 8,
+} as const
+type Finish = keyof typeof surface
+
 // Batch coloured parts into a single mesh. Vertex colours encode light and contact shadows.
 export function parts() {
   // Most batches are tiny, while each village has hundreds of thousands
@@ -17,6 +32,10 @@ export function parts() {
   let vertices = new Float32Array(9 * 32)
   let colors = new Float32Array(vertices.length)
   let offset = 0
+  const layers: [number, number][] = []
+  function coat(name: Finish) {
+    layers.push([offset / 3, surface[name]])
+  }
   const palette = new Map<number, Color>()
   function tri(a: Point, b: Point, c: Point, ink: number, light = 1) {
     if (offset === vertices.length) {
@@ -85,7 +104,12 @@ export function parts() {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(vertices.slice(0, offset), 3))
     g.setAttribute('color', new BufferAttribute(colors.slice(0, offset), 3))
+    if (layers.length) {
+      const ids = new Uint8Array(offset / 3)
+      layers.forEach(([i, kind], n) => ids.fill(kind, i, layers[n + 1]?.[0]))
+      g.setAttribute('surfaceId', new BufferAttribute(ids, 1))
+    }
     return new Mesh(g, new MeshBasicMaterial({ side: DoubleSide, vertexColors: true }))
   }
-  return { tri, quad, beam, box, finish }
+  return { tri, quad, beam, box, coat, finish }
 }

@@ -281,7 +281,7 @@ export function createBay(
     )
     fleet.update(t)
     const lift = shot?.lift ?? 1
-    flock.update(t, f, camera.position, lift)
+    flock.update(t, f, camera.position, lift, night)
     baking = islands.update(t, lit, light.lamps, light.hour, f.bellAge, letterPlace === 'boat')
     keeper.update(t, light.lamps, answered, motion.matches ? 0 : flash, light.hour)
     sceneMail.update(letterPlace, t, f.mailAge)

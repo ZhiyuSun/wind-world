@@ -201,6 +201,7 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
   const canvas = parts(),
     entry = parts()
   const { quad, tri } = canvas
+  p.coat('stone')
   // Apron of the shop, with a separate side landing for the delivery bike.
   for (let i = 0; i < 5; i++) {
     box(cx, y + 0.12 - i * 0.45, z + 1.04, 5.94, 0.46, 2.17, 0xca9e77)
@@ -219,6 +220,7 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
     if (s < 0) flowers(p, cx - 2.18, y + 0.35, z + 1.92, 0.63, 10)
     else flowers(p, cx + 2.48, y + 0.35, z + 1.77, 0.46, 8)
   }
+  p.coat('plain')
   // Joinery, transom, display racks and brass handle.
   box(cx, y + 1.36, z + 0.041, 4.92, 2.05, 0.12, dark)
   for (const s of [-1, 1]) {
@@ -405,6 +407,7 @@ export function bakery(p: Batch, lights: Batch, ground: Height) {
   }
   return {
     group: front.group,
+    awningY: shade.position.y,
     update(state: ReturnType<typeof shopHours>, together: boolean) {
       front.update(state, together)
       door.rotation.y = -1.34 * state.door
@@ -552,7 +555,13 @@ export function clothesline(p: Batch, ground: Height) {
           const v = Math.max(0, -y)
           const wave = Math.sin(3.61 * t - i * 1.28 - 3.2 * v + x * 3)
           const wind = (0.11 + 0.36 * breeze + 0.131 * wave) * v
-          attr.setXYZ(j, x + wind * 0.48, y + wind * 0.28, z + wind)
+          const ripple = Math.sin(12 * x - 4.6 * v - i + 4.15 * t)
+          attr.setXYZ(
+            j,
+            x + wind * 0.66,
+            y + wind * 0.28 + 0.039 * ripple * v,
+            z + wind + 0.078 * ripple * v,
+          )
         }
         attr.needsUpdate = true
       })

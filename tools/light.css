@@ -1,0 +1,269 @@
+:root {
+  color-scheme: dark;
+  --paper: #fff7df;
+  --gold: #ffdb9e;
+  --seam: 43%;
+  font:
+    15px system-ui,
+    sans-serif;
+  background: #102936;
+  color: var(--paper);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  user-select: none;
+}
+header,
+footer,
+h1,
+button,
+.shots,
+#hours,
+.compare {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  justify-content: space-between;
+  padding: 12px 3.4vw;
+  gap: 12px;
+}
+header {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+footer {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+h1 {
+  font:
+    500 20px 'Songti SC',
+    STSong,
+    serif;
+  letter-spacing: 0.12em;
+  gap: 14px;
+  margin: 0;
+}
+small {
+  font: 13px system-ui;
+  letter-spacing: 0.16em;
+  color: #c0d0d1;
+  border-left: 1px solid #ffffff38;
+  padding-left: 15px;
+}
+button,
+select {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  min-height: 36px;
+  justify-content: center;
+  padding: 0 16px;
+}
+select {
+  background:
+    linear-gradient(45deg, transparent 50%, var(--gold) 50%) calc(100% - 14px) center / 5px 5px
+      no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--gold) 50%) calc(100% - 9px) center / 5px 5px
+      no-repeat;
+  padding: 0 27px 0 9px;
+  text-align: center;
+  text-align-last: center;
+  max-width: 45vw;
+}
+option,
+optgroup {
+  background: #133340;
+}
+.shots button {
+  font: 26px/1 system-ui;
+  padding: 0 12px;
+  color: var(--gold);
+}
+.shots,
+#hours,
+.compare {
+  background: #071d284d;
+  border: 1px solid #c2e1e524;
+  border-radius: 10px;
+  padding: 3px;
+}
+button:hover,
+select:hover {
+  background-color: #ffffff14;
+}
+button[aria-pressed='true'] {
+  background: var(--paper);
+  color: #163544;
+}
+button:focus-visible,
+select:focus-visible,
+main:has(input:focus-visible) {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+main {
+  position: relative;
+  overflow: hidden;
+  background: #193549;
+}
+canvas,
+aside,
+#split {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#before {
+  clip-path: inset(0 calc(100% - var(--seam)) 0 0);
+}
+#split {
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+  appearance: none;
+  width: calc(100% + 36px);
+  left: -18px;
+}
+#split::-webkit-slider-thumb {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+}
+#split::-moz-range-thumb {
+  width: 36px;
+  height: 36px;
+}
+#bar {
+  position: absolute;
+  left: var(--seam);
+  width: 2px;
+  transform: translateX(-50%);
+  height: 100%;
+  background: #fff9e8eb;
+  box-shadow: 0 0 6px #10293660;
+}
+#bar svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #fffdf5;
+}
+.tag {
+  pointer-events: none;
+  position: absolute;
+  top: 4%;
+  font: 600 12px system-ui;
+  letter-spacing: 0.12em;
+  background: #09253691;
+  color: white;
+  border: 1px solid #fff5;
+  border-radius: 24px;
+  padding: 5px 12px;
+}
+#old {
+  left: 3.4vw;
+}
+#new {
+  right: 3.4vw;
+}
+.tip,
+#stamp {
+  color: #cee0df;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+}
+#stamp {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+aside {
+  display: grid;
+  place-content: center;
+  padding: 30px;
+  text-align: center;
+  background: #173041;
+}
+@media (max-width: 860px) {
+  .tip,
+  small {
+    display: none;
+  }
+  button {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 610px) {
+  :root {
+    font-size: 14px;
+  }
+  header,
+  footer {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  h1 {
+    gap: 6px;
+    font-size: 16px;
+    letter-spacing: 0.03em;
+  }
+  h1 svg {
+    width: 26px;
+  }
+  select {
+    font-size: 13px;
+    padding-left: 2px;
+  }
+  .shots button {
+    padding-inline: 8px;
+  }
+  footer {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #hours,
+  .compare {
+    justify-content: center;
+    flex: 1 0 auto;
+  }
+  button {
+    padding-inline: 8px;
+    flex: 1;
+  }
+  #stamp {
+    padding: 7px 0;
+  }
+}
+@media (max-height: 545px) {
+  header,
+  footer {
+    padding-block: 3px;
+  }
+  button,
+  select {
+    min-height: 30px;
+  }
+  .shots,
+  #hours,
+  .compare {
+    padding: 1px;
+  }
+}

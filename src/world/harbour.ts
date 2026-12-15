@@ -9,6 +9,7 @@ import {
 } from 'three'
 import { parts, type Point } from './geometry.ts'
 import { hoop, oval, streetLamps } from './street.ts'
+import { swell, east, south } from './breeze.ts'
 import { harbourOrigin } from './bench.ts'
 import { passage, hullX, hullZ, hullYaw } from './homeward.ts'
 export { passage } from './homeward.ts'
@@ -271,18 +272,20 @@ export function harbour(ground: (x: number, z: number) => number) {
       const supper = smooth(h, 15.96, 17.2) * (1 - smooth(h, 19.1, 20.2))
       smoke.mesh.visible = breakfast + supper > 0.001
       if (!smoke.mesh.visible) return
+      const gust = swell(harbourOrigin.x + 18, harbourOrigin.z + 13, t)
       for (let i = 0; i < 36; i++) {
         const k = Math.floor(i / 12),
           [x, y, z] = ovens[k]
         const u = (i / 12 + t * (0.167 + k * 0.021)) % 1
-        const wind = u * u * (3.68 + 0.52 * Math.sin(t * 0.73 + k))
+        const wind = u * u * (2.52 + 1.86 * gust + 0.54 * Math.sin(t * 0.73 + k))
+        const curl = (0.09 + u * 0.29) * Math.sin(11 * u - t * 1.7 + k * 2)
         const opacity = k === 0 ? (oven ?? breakfast) + 0.47 * supper : 0.55 * breakfast + supper
         smoke.place(
           i,
-          x + wind + 0.16 * Math.sin(u * 9 + t * 0.8),
+          x + wind * east + curl,
           y + 0.08 + u * 4.46,
-          z + wind * 0.67,
-          0.374 + u * 0.929,
+          z + wind * south - curl,
+          0.32 + u * (1.17 + 0.14 * Math.sin(u * 14 + k)),
           0.299 * opacity * (1 - u) * smooth(u, 0, 0.18),
         )
       }

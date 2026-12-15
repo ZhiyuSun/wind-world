@@ -1,30 +1,31 @@
-import { seat } from './bench.ts'
+import { surface } from './geometry.ts'
+import { lighting } from './daylight.ts'
+import { leafMotion, overhead, streetPaint, streetShadow, sunrise, sunset } from './townLight.ts'
 import {
   DataTexture,
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
   RedFormat,
+  Vector3,
   type BufferGeometry,
 } from 'three'
 
-// Orthographic relief along the morning light, baked once from the static
-// triangles. Use local space so the reflection samples exactly the same shade.
-export function sunlight(
-  mesh: Mesh<BufferGeometry, MeshBasicMaterial>,
-  litStreet = false,
-  radius = 0,
-) {
-  const lamps = { value: 0 },
-    time = { value: 0 }
-  const size = litStreet ? 1536 : 768,
-    span = 96,
-    scale = size / span
+type Landscape = Mesh<BufferGeometry, MeshBasicMaterial>
+
+// Orthographic heights baked in island coordinates. The mirror uses the
+// same maps as the scene, including while the time of day is changing.
+function bake(mesh: Landscape, size: number, [sx, sz]: readonly [number, number]) {
+  const scale = size / 96
   const pos = mesh.geometry.getAttribute('position')
+  const finishes = mesh.geometry.getAttribute('surfaceId')?.array
   const levels = new Uint8Array(size * size)
-  const projectX = (i: number) => (pos.getX(i) + pos.getY(i) * 0.65) * scale + size * 0.5 - 0.5
-  const projectY = (i: number) => (pos.getZ(i) - pos.getY(i) * 0.34) * scale + size * 0.5 - 0.5
+  const projectX = (i: number) => (pos.getX(i) + pos.getY(i) * sx) * scale + size * 0.5 - 0.5
+  const projectY = (i: number) => (pos.getZ(i) + pos.getY(i) * sz) * scale + size * 0.5 - 0.5
   for (let i = 0; i < pos.count; i += 3) {
+    // Moving twigs cannot cast an unmoving silhouette. The solid canopy
+    // remains in all three maps, with dappled penumbra added at draw time.
+    if (finishes?.[i] === surface.leaf) continue
     const x = projectX(i),
       y = projectY(i)
     const a = projectX(i + 1) - x,
@@ -61,20 +62,68 @@ export function sunlight(
   map.minFilter = map.magFilter = LinearFilter
   map.needsUpdate = true
   mesh.material.addEventListener('dispose', () => map.dispose())
-  if (radius) mesh.material.customProgramCacheKey = () => `village-relief-${radius}-${litStreet}`
+  return map
+}
+
+export function sunlight(
+  mesh: Landscape,
+  litStreet = false,
+  radius = 0,
+  meadow?: Landscape,
+  awningY = 0,
+) {
+  const lamps = { value: 0 },
+    time = { value: 0 },
+    skyMix = { value: new Vector3() },
+    canopy = { value: 0 }
+  const map = bake(mesh, litStreet ? 1536 : 768, overhead)
+  const dawn = litStreet ? bake(mesh, 1024, sunrise) : map
+  const dusk = litStreet ? bake(mesh, 1024, sunset) : map
+  const lowSun = { value: dawn }
+  const projection = { relief: { value: map }, lowSun, skyMix, canopy, awningY: { value: awningY } }
+  if (litStreet && meadow) {
+    const mat = meadow.material
+    const compile = mat.onBeforeCompile
+    mat.customProgramCacheKey = () => 'grass-in-town'
+    mat.onBeforeCompile = (shader, renderer) => {
+      compile.call(mat, shader, renderer)
+      Object.assign(shader.uniforms, projection)
+      shader.vertexShader =
+        'uniform sampler2D relief;\n' +
+        streetShadow +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `
+        vColor.rgb*=sunlightAt(shadows(transformed),.65,0.);
+        #include <project_vertex>`,
+        )
+    }
+  }
+  mesh.material.customProgramCacheKey = () => `village-relief-${radius}-${litStreet}`
   mesh.material.onBeforeCompile = (shader) => {
-    shader.uniforms.relief = { value: map }
-    shader.uniforms.lamps = lamps
-    shader.uniforms.bayTime = time
+    Object.assign(shader.uniforms, projection, { lamps, bayTime: time })
     shader.vertexShader =
       'varying vec3 town;\n' +
+      (litStreet
+        ? 'attribute float surfaceId; flat varying float finishId,viewSign; flat varying vec3 localEye; uniform float bayTime;\n'
+        : '') +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-    town=position;`,
+        ${
+          litStreet
+            ? `
+        finishId=surfaceId;
+        viewSign=sign(modelMatrix[1].y);
+        localEye=(cameraPosition-modelMatrix[3].xyz)*vec3(1.,viewSign,1.);
+        ${leafMotion}`
+            : ''
+        }
+        town=transformed;`,
       )
     shader.fragmentShader =
       `uniform sampler2D relief; uniform float lamps,bayTime; varying vec3 town;
+      ${litStreet ? 'flat varying float finishId, viewSign; flat varying vec3 localEye;' + streetShadow : ''}
       float plasterHash(vec2 u){
         vec3 q=fract(u.xyx*vec3(.1031,.1431,.0973));
         q+=dot(q,q.yzx+19.19);
@@ -93,34 +142,16 @@ export function sunlight(
         '#include <color_fragment>',
         `#include <color_fragment>
     {
-    vec2 proj = .5+(town.xz+vec2(.65,-.34)*town.y)/96.;
+    ${
+      litStreet
+        ? streetPaint
+        : `
+    vec2 proj = .5+(town.xz+vec2(${overhead})*town.y)/96.;
     vec2 h=vec2(.00083,0.);
     float shade=.4*occlusion(proj,town.y)+.15*(occlusion(proj+h,town.y)+occlusion(proj-h,town.y)
        +occlusion(proj+h.yx,town.y)+occlusion(proj-h.yx,town.y));
-    ${
-      litStreet
-        ? `vec2 st=town.xz+vec2(.17,1.27)*town.y;
-    float grit=plasterNoise(st*48.);
-    float stain=plasterNoise(st*2.8);
-    float fade=1.-smoothstep(18.,58.,gl_FragCoord.w > 0. ? 1./gl_FragCoord.w : 99.);
-    diffuseColor.rgb*=1.+fade*(.13*(grit-.5)+.116*(stain-.5)+.082*(plasterNoise(st*12.)-.5));
-    vec2 garden=town.xz-vec2(13.36,14.6);
-    float sun=plasterNoise(st*4.+.29*vec2(sin(bayTime*1.2+st.x),cos(bayTime*.9)));
-    shade=max(shade,.56*smoothstep(.35,.68,sun)*exp(-.32*dot(garden,garden)));
-    vec3 bench=town-vec3(${seat.x},${seat.y},${seat.z});
-    if(abs(bench.x)<1.12 && abs(bench.z)<.61){
-      vec2 underCat=(bench.xz-vec2(.018,.07))*vec2(1.95,4.6);
-      vec2 underPaws=(bench.xz-vec2(.21,.223))*vec2(4.8,8.);
-      vec2 underTail=(bench.xz-vec2(-.544,.217))*vec2(5.1,7.7);
-      vec2 underSeat=bench.xz*vec2(1.,2.45);
-      float contact=.67*exp(-1.36*min(dot(underCat,underCat),
-        min(dot(underPaws,underPaws),dot(underTail,underTail)))-abs(bench.y)*17.);
-      contact+=.39*exp(-1.34*dot(underSeat,underSeat)-abs(bench.y+.419)*11.);
-      diffuseColor.rgb*=1.-contact*vec3(.84,1.,1.);
-    }`
-        : ''
+    diffuseColor.rgb *= mix(vec3(1.08,1.04,1.),vec3(.46,.60,.80),shade);`
     }
-    diffuseColor.rgb *= mix(vec3(1.08,1.04,1.),vec3(.46,.60,.80),shade);
     ${
       radius
         ? `// Layered sandstone above the moving tide. Keep the wet strip on
@@ -151,7 +182,13 @@ export function sunlight(
     }}`,
       )
   }
-  return (level: number, t: number) => {
+  return (level: number, t: number, hour = 12, cover = 0) => {
+    if (litStreet) {
+      const { gold, night, evening } = lighting(hour)
+      lowSun.value = evening ? dusk : dawn
+      skyMix.value.set(gold * (1 - night), evening ? 1 : 0, night)
+      canopy.value = cover
+    }
     time.value = t
     lamps.value = litStreet ? level : 0
   }
