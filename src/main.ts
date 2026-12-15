@@ -70,6 +70,7 @@ const range = get('range')
 const guide = get('guide'),
   hint = get('hint')
 const pointers = new Map<number, PointerEvent>()
+let tap: PointerEvent | undefined
 let distance = 0
 
 function notice(text: string, hold = false) {
@@ -85,8 +86,29 @@ function button(id: string, enabled: boolean, label: string, key: string) {
   b.title = label + ' · ' + key
 }
 
+function refreshSlow() {
+  get('slow').setAttribute('aria-pressed', String(pilot.slow()))
+}
+function clearControls() {
+  pilot.clear()
+  bay?.rig.clear()
+  pointers.clear()
+  tap = undefined
+  distance = 0
+  refreshSlow()
+}
+function refreshOrbit() {
+  const auto = !!bay?.rig.auto
+  button('orbit', auto, auto ? '停止环绕' : '环绕取景', 'O')
+  get('framing').querySelector('strong')!.textContent = auto ? '环绕取景' : '自由取景'
+}
 function refreshPause() {
-  button('pause', paused, paused ? '播放' : '暂停', '空格')
+  const framing = !!bay?.rig.active
+  world.classList.toggle('framing', framing)
+  get('framing').hidden = !framing
+  describeCanvas()
+  refreshOrbit()
+  button('pause', paused, paused ? '继续播放' : '暂停取景', '空格')
 }
 
 function setLetter() {
@@ -99,7 +121,7 @@ function setLetter() {
 function readLetter() {
   if (!delivered || postcard.open) return
   time.close()
-  pilot.clear()
+  clearControls()
   if (world.classList.contains('quiet')) hide()
   if (letter) {
     get('postTitle').textContent = '初晴海湾　·　星期三的下午'
@@ -120,19 +142,25 @@ function readLetter() {
   last = 0
 }
 
+function describeCanvas() {
+  canvas.setAttribute(
+    'aria-label',
+    bay?.rig.active
+      ? '暂停取景。拖动环绕，滚轮推拉，WASD 移动，Q 和 E 升降，R 复位，空格继续。'
+      : flying()
+        ? '方向键或拖动控制飞行。Shift 慢飞，G 切换领航，Esc 返回观景。'
+        : '海湾三维场景。拖动环顾，滚轮缩放，左右方向键切换机位。',
+  )
+}
 function refreshFlight() {
   const active = flying()
   get('chapter').hidden = active
   get('selector').hidden = active
   get('flight').hidden = !active
   get('back').hidden = !active
+  get('slow').hidden = !active
   guide.hidden = !active || !destination(flight)
-  canvas.setAttribute(
-    'aria-label',
-    active
-      ? '方向键或拖动控制飞行。G 切换领航，Esc 返回观景。'
-      : '海湾三维场景。拖动环顾，滚轮缩放，左右方向键切换机位。',
-  )
+  describeCanvas()
   handoff.classList.remove('show')
   if (!active) return
   const dest = destination(flight)
@@ -222,7 +250,7 @@ function tick(dt: number) {
     nearIsland,
     rising,
   } = flight
-  advanceFlight(flight, dt, pilot.turn(), pilot.lift())
+  advanceFlight(flight, dt, pilot.turn(), pilot.lift(), pilot.slow())
   observeLight(flight, lighting(time.clock.hour), dt)
   if (
     rising !== flight.rising ||
@@ -288,7 +316,7 @@ function tick(dt: number) {
 
 function choose(course: Course) {
   if (!flying()) return
-  pilot.clear()
+  clearControls()
   navigate(flight, course)
   refreshFlight()
   if (paused) actions.pause()
@@ -310,9 +338,10 @@ function render(now: number) {
   else sound.wind(0, 0)
   const snap = pausedNow() && (motion.matches || now >= settle)
   bay?.setHour(time.clock.hour)
-  bay?.draw(elapsed, dt, flight, snap)
+  const dialog = postcard.open || journal.dialog.open
+  bay?.draw(elapsed, dialog ? 0 : dt, flight, snap)
   if (flying() && advancing) journal.record(flight)
-  if (!pausedNow() || !snap) request()
+  if (!pausedNow() || !snap || (!dialog && bay?.rig.moving)) request()
 }
 function request() {
   if (!raf && bay && !document.hidden && !lost) raf = requestAnimationFrame(render)
@@ -322,6 +351,7 @@ function move() {
   request()
 }
 function updateShot(delta: number) {
+  if (bay?.rig.active) actions.pause()
   const count = journal.foundIsland() || locationView === 'islet' ? shots.length : regularShots.length
   shot = (shot + delta + count) % count
   get('shot').textContent = shots[shot]
@@ -348,11 +378,12 @@ function hide() {
 }
 function launch() {
   if (flying()) return
-  pilot.clear()
+  clearControls()
   const local = destinations.find((view) => view.id === shot)
   if (local) launchNear(flight, local.start)
   else enterFlight(flight, motion.matches)
   flight.weatherOffset = elapsed - flight.clock
+  bay?.rig.end()
   paused = false
   last = 0
   refreshPause()
@@ -361,7 +392,7 @@ function launch() {
   request()
 }
 function back() {
-  pilot.clear()
+  clearControls()
   Object.assign(flight, createFlight())
   notice('')
   refreshFlight()
@@ -396,7 +427,7 @@ const actions: Record<string, () => void> = {
   full,
   photo,
   book() {
-    pilot.clear()
+    clearControls()
     notice('')
     time.close()
     get('revisit').textContent = flying() ? (flight.nearIsland ? '继续飞行' : '领航回岛') : '去岛边观景'
@@ -424,13 +455,33 @@ const actions: Record<string, () => void> = {
   bayRoute: () => choose('bay'),
   guide() {
     toggleGuide(flight)
-    pilot.clear()
+    clearControls()
     refreshFlight()
     if (paused) actions.pause()
   },
+  slow() {
+    pilot.toggleSlow()
+    if (pilot.slow()) flight.mode = 'manual'
+    refreshSlow()
+    refreshFlight()
+  },
+  orbit() {
+    if (!bay) return
+    if (!paused) actions.pause()
+    if (!bay.rig.active) {
+      bay.framePhoto(flight)
+      refreshPause()
+    }
+    bay.rig.toggle()
+    refreshOrbit()
+    last = 0
+    request()
+  },
   pause() {
     paused = !paused
-    pilot.clear()
+    if (paused) bay?.framePhoto(flight)
+    else bay?.rig.end()
+    clearControls()
     refreshPause()
     settle = 0
     last = 0
@@ -492,6 +543,7 @@ function controls() {
     ArrowRight: 'next',
     KeyM: 'sound',
     Space: 'pause',
+    KeyO: 'orbit',
     KeyP: 'photo',
     KeyF: 'full',
     KeyH: 'hide',
@@ -523,9 +575,35 @@ function controls() {
         time.next()
         return
       }
-      if (flying() && pilot.key(e.code, true)) {
+      if (bay?.rig.active) {
+        if (bay.rig.key(e.code, true)) {
+          e.preventDefault()
+          request()
+          return
+        }
+        if (!e.repeat && e.code === 'Escape' && !world.classList.contains('quiet')) {
+          actions.pause()
+          return
+        }
+        if (!e.repeat && e.code === 'KeyR') {
+          bay.rig.end()
+          bay.draw(elapsed, 0, flight, true)
+          bay.framePhoto(flight)
+          refreshOrbit()
+          return
+        }
+        if (
+          e.code.startsWith('Arrow') ||
+          e.code.startsWith('Digit') ||
+          e.code === 'KeyG' ||
+          (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement))
+        )
+          return
+      }
+      if (!paused && flying() && pilot.key(e.code, true)) {
+        if (e.code.startsWith('Shift')) refreshSlow()
         // A quick tap can begin and end between animation frames.
-        if (flight.mode !== 'manual' && !paused) {
+        if (flight.mode !== 'manual') {
           flight.mode = 'manual'
           refreshFlight()
         }
@@ -550,18 +628,23 @@ function controls() {
     },
     { signal: on },
   )
-  window.addEventListener('keyup', (e) => pilot.key(e.code, false), { signal: on })
-  window.addEventListener('blur', () => pilot.clear(), { signal: on })
+  window.addEventListener(
+    'keyup',
+    (e) => {
+      bay?.rig.key(e.code, false)
+      pilot.key(e.code, false)
+      if (e.code.startsWith('Shift')) refreshSlow()
+    },
+    { signal: on },
+  )
+  window.addEventListener('blur', () => clearControls(), { signal: on })
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (world.classList.contains('quiet') && !flying()) {
-        hide()
-        return
-      }
+      tap = pointers.size === 0 ? e : undefined
       canvas.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId, e)
-      if (flying()) pilot.start(e)
+      if (flying() && !paused) pilot.start(e)
     },
     { signal: on },
   )
@@ -570,13 +653,16 @@ function controls() {
     (e) => {
       const prev = pointers.get(e.pointerId)
       if (!prev) return
-      if (flying()) {
+      if (flying() && !paused) {
         pilot.move(e)
         return
       }
       pointers.set(e.pointerId, e)
-      if (pointers.size === 1) bay?.pan(e.clientX - prev.clientX, e.clientY - prev.clientY)
-      else {
+      if (pointers.size === 1) {
+        const auto = bay?.rig.auto
+        bay?.pan(e.clientX - prev.clientX, e.clientY - prev.clientY)
+        if (auto) refreshOrbit()
+      } else {
         const [a, b] = [...pointers.values()]
         const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
         if (distance && d > 0) bay?.magnify(d / distance)
@@ -589,10 +675,10 @@ function controls() {
   canvas.addEventListener(
     'pointerup',
     (e) => {
-      const down = pointers.get(e.pointerId)
+      const down = tap
+      tap = undefined
       if (
-        flying() &&
-        down &&
+        down?.pointerId === e.pointerId &&
         world.classList.contains('quiet') &&
         Math.hypot(down.clientX - e.clientX, down.clientY - e.clientY) < 5
       )
@@ -613,7 +699,7 @@ function controls() {
     'wheel',
     (e) => {
       e.preventDefault()
-      if (!flying()) {
+      if (!flying() || paused) {
         bay?.magnify(Math.exp(-e.deltaY * 0.001))
         move()
       }
@@ -632,7 +718,7 @@ function controls() {
     'visibilitychange',
     () => {
       void sound.sync()
-      pilot.clear()
+      clearControls()
       last = 0
       if (!document.hidden) request()
     },

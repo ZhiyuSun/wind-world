@@ -1,3 +1,4 @@
+import { seat } from './lane.ts'
 import {
   DataTexture,
   LinearFilter,
@@ -10,8 +11,9 @@ import {
 // Orthographic relief along the morning light, baked once from the static
 // triangles. Use local space so the reflection samples exactly the same shade.
 export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStreet = false) {
-  const lamps = { value: 0 }
-  const size = 768,
+  const lamps = { value: 0 },
+    time = { value: 0 }
+  const size = litStreet ? 1536 : 768,
     span = 96,
     scale = size / span
   const pos = mesh.geometry.getAttribute('position')
@@ -47,9 +49,11 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStree
   map.minFilter = map.magFilter = LinearFilter
   map.needsUpdate = true
   mesh.material.addEventListener('dispose', () => map.dispose())
+  if (litStreet) mesh.material.customProgramCacheKey = () => 'village-relief'
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.relief = { value: map }
     shader.uniforms.lamps = lamps
+    shader.uniforms.bayTime = time
     shader.vertexShader =
       'varying vec3 town;\n' +
       shader.vertexShader.replace(
@@ -58,14 +62,50 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStree
     town=position;`,
       )
     shader.fragmentShader =
-      'uniform sampler2D relief; uniform float lamps; varying vec3 town;\n' +
+      `uniform sampler2D relief; uniform float lamps,bayTime; varying vec3 town;
+      float plasterHash(vec2 u){
+        vec3 q=fract(u.xyx*vec3(.1031,.1431,.0973));
+        q+=dot(q,q.yzx+19.19);
+        return fract((q.x+q.y)*q.z);
+      }
+      float plasterNoise(vec2 p){
+        vec2 b=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(plasterHash(b),plasterHash(b+vec2(1,0)),f.x),mix(plasterHash(b+vec2(0,1)),plasterHash(b+1.),f.x),f.y);
+      }
+      float occlusion(vec2 uv,float bias){
+        return smoothstep(.16,.65,texture2D(relief,uv).r*31.875-bias);
+      }
+      ` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+    {
     vec2 proj = .5+(town.xz+vec2(.65,-.34)*town.y)/96.;
-    float gap=texture2D(relief,proj).r*(255./8.)-town.y;
-    float shade=smoothstep(.19,.64,gap);
-    diffuseColor.rgb *= mix(vec3(1.06,1.03,1.),vec3(.48,.60,.79),shade);
+    vec2 h=vec2(.00083,0.);
+    float shade=.4*occlusion(proj,town.y)+.15*(occlusion(proj+h,town.y)+occlusion(proj-h,town.y)
+       +occlusion(proj+h.yx,town.y)+occlusion(proj-h.yx,town.y));
+    ${
+      litStreet
+        ? `vec2 st=town.xz+vec2(.17,1.27)*town.y;
+    float grit=plasterNoise(st*48.);
+    float stain=plasterNoise(st*2.8);
+    float fade=1.-smoothstep(18.,58.,gl_FragCoord.w > 0. ? 1./gl_FragCoord.w : 99.);
+    diffuseColor.rgb*=1.+fade*(.13*(grit-.5)+.116*(stain-.5)+.082*(plasterNoise(st*12.)-.5));
+    vec2 garden=town.xz-vec2(13.36,14.6);
+    float sun=plasterNoise(st*4.+.29*vec2(sin(bayTime*1.2+st.x),cos(bayTime*.9)));
+    shade=max(shade,.56*smoothstep(.35,.68,sun)*exp(-.32*dot(garden,garden)));
+    vec3 bench=town-vec3(${seat.x},${seat.y},${seat.z});
+    if(abs(bench.x)<1.12 && abs(bench.z)<.61){
+      vec2 underCat=(bench.xz-vec2(.018,.07))*vec2(1.95,4.6);
+      vec2 underSeat=bench.xz*vec2(1.,2.45);
+      float contact=.61*exp(-1.36*dot(underCat,underCat)-abs(bench.y)*17.);
+      contact+=.39*exp(-1.34*dot(underSeat,underSeat)-abs(bench.y+.419)*11.);
+      diffuseColor.rgb*=1.-contact*vec3(.84,1.,1.);
+    }`
+        : ''
+    }
+    diffuseColor.rgb *= mix(vec3(1.08,1.04,1.),vec3(.46,.60,.80),shade);
     if(lamps>.001){
      vec3 a=town-vec3(18.,7.,16.);
      vec2 pier=vec2(min(abs(town.x-35.58),abs(town.x-43.65)),town.z-(town.x>40.?7.48:4.52));
@@ -74,11 +114,14 @@ export function sunlight(mesh: Mesh<BufferGeometry, MeshBasicMaterial>, litStree
      vec2 d=town.xz-vec2(25.,4.59);
      vec2 e=town.xz-vec2(6.39,13.91);
      float pool=exp(-.28*dot(a,a))+exp(-.46*dot(pier,pier))+exp(-.33*dot(b,b))+exp(-.34*dot(c,c))+exp(-.41*dot(d,d))+exp(-.4*dot(e,e));
-     diffuseColor.rgb+=lamps*pool*vec3(2.95,.69,.068)*(.17+diffuseColor.rgb);
-    }`,
+     vec3 ledge=town-vec3(11.3,10.35,11.5);
+     pool+=.5*exp(-dot(ledge*vec3(.36,.78,.91),ledge*vec3(.36,.78,.91)));
+     diffuseColor.rgb+=lamps*pool*vec3(3.62,.86,.105)*(.17+diffuseColor.rgb);
+    }}`,
       )
   }
-  return (level: number) => {
+  return (level: number, t: number) => {
+    time.value = t
     lamps.value = litStreet ? level : 0
   }
 }

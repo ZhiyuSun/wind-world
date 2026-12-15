@@ -650,3 +650,50 @@ summary {
     max-width: 235px;
   }
 }
+
+.framing :is(#chapter, #flight, #selector, #back, #slow, #guide, #handoff) {
+  display: none;
+}
+#orbit[aria-pressed='true'],
+#slow[aria-pressed='true'] {
+  color: #183c51;
+  background: #fff2d5;
+}
+#framing {
+  font-size: 13px;
+  line-height: 1.9;
+  text-shadow: 0 1px 5px #152640;
+}
+#framing strong {
+  font: 600 24px/1.7 'Songti SC', 'STSong', serif;
+  letter-spacing: 0.12em;
+}
+.framing .travel {
+  justify-content: flex-end;
+}
+@media (max-width: 850px) and (min-width: 521px) {
+  #world:not(.framing) footer:has(#flight:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .travel {
+    margin-left: auto;
+  }
+}
+@media (max-width: 680px), (pointer: coarse) {
+  #framing span {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .travel {
+    gap: 4px;
+  }
+  .travel > .flightBtn {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  #home {
+    width: 87px;
+  }
+}

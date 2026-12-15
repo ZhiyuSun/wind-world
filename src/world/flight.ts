@@ -176,7 +176,7 @@ export function clearance(x: number, z: number, passage = 0) {
   return floor
 }
 
-function step(f: Flight, dt: number, steer: number, lift: number) {
+function step(f: Flight, dt: number, steer: number, lift: number, slow: boolean) {
   f.clock += dt
   if (steer || lift) f.mode = 'manual'
   if (f.mode === 'intro' && f.clock >= introDuration) f.mode = 'manual'
@@ -291,11 +291,12 @@ function step(f: Flight, dt: number, steer: number, lift: number) {
     flow * tail * 1.65 -
     (2.3 - high * 1.7) * lift -
     (0.48 + openWater * 2) * Math.abs(f.turn)
+  const pace = slow && free && f.mode === 'manual' ? Math.max(2.45, cruise * 0.39) : cruise
   const leap = f.breach >= 0 && f.breach < 4
   const windSpeed = 6 * Math.sin((Math.PI * f.wind) / 5.5)
   f.speed = approach(
     f.speed,
-    leap ? Math.min(cruise, 4.3) : cruise + windSpeed,
+    leap ? Math.min(pace, 4.3) : pace + windSpeed,
     f.clock < 2 ? 0.95 : 1.7,
     dt,
   )
@@ -380,10 +381,10 @@ function arrive(f: Flight) {
   if (f.course === 'bay') f.mode = 'manual'
 }
 
-export function advanceFlight(f: Flight, seconds: number, steer = 0, lift = 0) {
+export function advanceFlight(f: Flight, seconds: number, steer = 0, lift = 0, slow = false) {
   if (f.mode === 'ready' || seconds <= 0) return
   const n = Math.ceil(seconds * 90)
-  for (let i = 0; i < n; i++) step(f, seconds / n, clamp(steer, -1, 1), clamp(lift, -1, 1))
+  for (let i = 0; i < n; i++) step(f, seconds / n, clamp(steer, -1, 1), clamp(lift, -1, 1), slow)
 }
 
 // Count time spent flying toward the low sun. A night return must approach

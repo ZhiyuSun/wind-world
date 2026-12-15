@@ -1,3 +1,4 @@
+import { photoRig } from './photo.ts'
 import { lighting } from './daylight.ts'
 import { beacon, lightScene } from './lighting.ts'
 import { columns } from './breeze.ts'
@@ -19,6 +20,9 @@ import { createIslands } from './islands.ts'
 import { createGlider } from './glider.ts'
 import {
   follow,
+  photoArc,
+  catFrame,
+  catView,
   townFrame,
   townView,
   quayView,
@@ -45,6 +49,7 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   renderer.autoClear = false
   renderer.setClearColor(0x000000, 0)
   const camera = new PerspectiveCamera(49, 1, 0.1, 500)
+  const rig = photoRig(camera)
   const sea = createSea(camera, sky)
   const scene = new Scene()
   scene.fog = new FogExp2(0xb1e6fb, 0.0058)
@@ -112,24 +117,28 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
     position.lerp(look.fromArray(frame.eye), ease)
     target.lerp(look.fromArray(frame.target), ease)
     camera.fov =
-      index === townView || index === quayView
-        ? townFrame(index === quayView, t, camera.aspect, position, target)
-        : index === windView
-          ? windFrame(t, camera.aspect, position, target)
-          : index === isletView
-            ? isletFrame(t, camera.aspect, position, target)
-            : index === whaleView
-              ? whaleFrame(t, camera.aspect, position, target)
-              : index === reefView
-                ? reefFrame(t, camera.aspect, position, target)
-                : MathUtils.lerp(camera.fov, frame.fov, ease)
+      index === catView
+        ? catFrame(t, camera.aspect, position, target)
+        : index === townView || index === quayView
+          ? townFrame(index === quayView, t, camera.aspect, position, target)
+          : index === windView
+            ? windFrame(t, camera.aspect, position, target)
+            : index === isletView
+              ? isletFrame(t, camera.aspect, position, target)
+              : index === whaleView
+                ? whaleFrame(t, camera.aspect, position, target)
+                : index === reefView
+                  ? reefFrame(t, camera.aspect, position, target)
+                  : MathUtils.lerp(camera.fov, frame.fov, ease)
     yaw = MathUtils.lerp(yaw, aimX, input)
     pitch = MathUtils.lerp(pitch, aimY, input)
     zoom = MathUtils.lerp(zoom, aimZoom, input)
     camera.zoom = zoom * Math.max(1, camera.aspect / 2.38)
     camera.position.copy(position)
-    camera.position.x += 0.52 * Math.sin(t * 0.17)
-    camera.position.y += 0.105 * Math.sin(t * 0.56)
+    if (index !== catView) {
+      camera.position.x += 0.52 * Math.sin(t * 0.17)
+      camera.position.y += 0.105 * Math.sin(t * 0.56)
+    }
     camera.lookAt(target)
     camera.rotateY(yaw)
     camera.rotateX(pitch)
@@ -176,7 +185,8 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   }
 
   function draw(t: number, dt: number, f: Flight, snap = false) {
-    if (f.mode === 'ready') viewpoint(t, dt, snap)
+    if (rig.active) rig.apply(dt)
+    else if (f.mode === 'ready') viewpoint(t, dt, snap)
     else chaseCamera(f, dt)
     camera.updateProjectionMatrix()
     const light = lighting(hour)
@@ -222,6 +232,11 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
   }
 
   return {
+    rig,
+    framePhoto(f: Flight) {
+      if (f.mode === 'ready') rig.begin(target, photoArc(index))
+      else rig.begin(new Vector3(f.x, f.y, f.z))
+    },
     resize,
     draw,
     setView,
@@ -232,10 +247,12 @@ export function createBay(canvas: HTMLCanvasElement, sky: HTMLImageElement) {
       lit = value
     },
     pan(dx: number, dy: number) {
+      if (rig.active) return rig.drag(dx, dy)
       aimX = MathUtils.clamp(aimX + (dx * 0.0024) / zoom, -0.65, 0.65)
       aimY = MathUtils.clamp(aimY + (dy * 0.0024) / zoom, -0.4, 0.35)
     },
     magnify(factor: number) {
+      if (rig.active) return rig.zoom(factor)
       aimZoom = MathUtils.clamp(aimZoom * factor, 0.82, 1.94)
     },
     dispose() {

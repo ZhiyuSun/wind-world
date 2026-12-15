@@ -1,3 +1,4 @@
+import { seat } from './lane.ts'
 import type { Flight } from './flight.ts'
 import { gust, islet, kiteX, kiteY, kiteZ } from './chimes.ts'
 import { Vector3, MathUtils } from 'three'
@@ -45,7 +46,8 @@ export const follow = { distance: 8.2, height: 2.32, fov: 57 }
 export const windView = views.length + 1
 export const townView = windView + 1
 export const quayView = townView + 1
-export const reefView = quayView + 1
+export const catView = quayView + 1
+export const reefView = catView + 1
 export const whaleView = reefView + 1
 export const shotNames = [
   outlook,
@@ -53,6 +55,7 @@ export const shotNames = [
   '风车草坡',
   '面包店前',
   '归帆码头',
+  '午睡长椅',
   '回声石门',
   '鲸息海峡',
 ]
@@ -60,6 +63,7 @@ export const destinations = [
   { id: windView, key: 'wind', label: 'WINDMILL MEADOW', start: 'wind' },
   { id: townView, key: 'town', label: 'THE BAKERY', start: 'town' },
   { id: quayView, key: 'quay', label: 'HOMEWARD PIER', start: 'quay' },
+  { id: catView, key: 'cat', label: 'AFTERNOON NAP', start: 'town' },
   { id: reefView, key: 'reef', label: 'ECHO ARCH', start: 'arch' },
   { id: whaleView, key: 'whales', label: 'WHALE SOUND', start: 'ocean' },
   { id: shotNames.length, key: 'islet', label: 'WIND CHIME ISLE', start: 'islet' },
@@ -188,4 +192,21 @@ export function townFrame(quay: boolean, t: number, aspect: number, eye: Vector3
   eye.set(x + 17.7 + 0.48 * a + narrow * 1.7, 9.24 + narrow * 1.05, z + 28.4 + 1.7 * narrow)
   target.set(x + 14.86 + 1.75 * narrow, 10.98 - narrow * 1.34, z + 13.3)
   return 59 + narrow * 10
+}
+
+export function catFrame(t: number, aspect: number, eye: Vector3, target: Vector3) {
+  const narrow = MathUtils.clamp((1.28 - aspect) / 0.82, 0, 1)
+  const { x, z } = route[2]
+  target.set(x + seat.x, seat.y + 0.29 + narrow * 0.05, z + seat.z)
+  eye.set(
+    target.x - 0.24 + 0.085 * Math.sin(0.2 * t),
+    seat.y + 0.86 + narrow * 0.21,
+    target.z + 2.28 + narrow * 1.83,
+  )
+  return 45 + 12 * narrow
+}
+
+// Limit the tracking arc beside the stair rail and the houses.
+export function photoArc(index: number) {
+  return index === catView ? 0.265 : index === townView ? 0.39 : index === quayView ? 0.56 : 0
 }

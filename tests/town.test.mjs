@@ -15,6 +15,7 @@ test('old links retain their launches and the unlisted isle stays last', () => {
     wind: 'wind',
     town: 'town',
     quay: 'quay',
+    cat: 'town',
     reef: 'arch',
     whales: 'ocean',
     islet: 'islet',

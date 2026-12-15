@@ -93,6 +93,10 @@
         </div>
       </header>
       <footer class="hud">
+        <div id="framing" hidden>
+          <strong>自由取景</strong>
+          <div>拖动环绕 · 滚轮或双指推拉<span> · WASD 移动 · Q/E 升降 · P 保存</span></div>
+        </div>
         <div class="chapter" id="chapter">
           <span lang="en"><i></i><b id="chapterTag">BAY OF FIRST LIGHT</b></span>
           <h1 id="chapterName">初晴海湾</h1>
@@ -140,6 +144,7 @@
           <p id="hint">拖动或用方向键转向、升降</p>
         </div>
         <div class="controls travel">
+          <button id="slow" class="flightBtn" title="慢速滑翔 · 按住 Shift" aria-pressed="false" hidden>慢飞</button>
           <button id="guide" class="flightBtn" aria-pressed="false" title="自动领航 · G" hidden>
             自动领航
           </button>
@@ -156,6 +161,12 @@
               <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
             </button>
           </div>
+          <button id="orbit" aria-pressed="false" aria-label="环绕取景" title="环绕取景 · O">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="11.5" r="3" />
+              <path d="M18 7c2.3 1.1 3.7 2.6 3.7 4.5 0 3.2-4.3 5.9-9.7 5.9s-9.7-2.7-9.7-5.9c0-2.9 3.5-5.2 8-5.8m-2.6-2.4 3 2.4L8 9" />
+            </svg>
+          </button>
           <button id="pause" aria-pressed="false" aria-label="暂停" title="暂停 · 空格">
             <svg viewBox="0 0 24 24">
               <path class="off" stroke-width="3.4" d="M8 5.5v13m8-13v13" />

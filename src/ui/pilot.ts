@@ -1,6 +1,8 @@
 // Drag relative to the first contact point, so either thumb can steer.
 const steering = ['ArrowRight', 'KeyD', 'ArrowLeft', 'KeyA', 'ArrowUp', 'KeyW', 'ArrowDown', 'KeyS']
 export function pilotInput(stick: HTMLElement) {
+  const modifiers = ['ShiftLeft', 'ShiftRight']
+  let latched = false
   const keys = new Set<string>()
   const thumb = stick.querySelector('i')!
   let origin: PointerEvent | undefined
@@ -17,7 +19,7 @@ export function pilotInput(stick: HTMLElement) {
   }
   return {
     key(code: string, active: boolean) {
-      if (!steering.includes(code)) return false
+      if (!steering.includes(code) && !modifiers.includes(code)) return false
       if (active) keys.add(code)
       else keys.delete(code)
       return true
@@ -43,7 +45,12 @@ export function pilotInput(stick: HTMLElement) {
     end(id: number) {
       if (origin?.pointerId === id) release()
     },
+    slow: () => latched || modifiers.some((code) => keys.has(code)),
+    toggleSlow() {
+      latched = !latched
+    },
     clear() {
+      latched = false
       keys.clear()
       release()
     },

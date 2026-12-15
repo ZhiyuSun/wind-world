@@ -243,6 +243,19 @@ vec3 sea(vec3 d, float distanceToWater, vec2 p) {
     airTint=mix(airTint,vec3(.28,.8,1.),uLight.y);
     water=mix(water,airTint,clamp(line*(foam+.055*front)*(1.-ship.a*.73),0.,.88));
   }
+  vec2 coast=p-vec2(-51.,-18.);
+  float reach=length(coast);
+  if(reach<40.&&reach>23.){
+    float a=atan(coast.y,coast.x);
+    float rim=28.*(.99+.044*cos(3.*a)+.036*sin(7.*a)+.013*cos(17.*a))+2.42;
+    float shore=reach-rim+.46*(ripple.g-.5);
+    float pulse=.5+.5*sin(t*1.24+a*11.+broad.r);
+    float bands=abs(shore-.83*pulse-.49*broad.b);
+    float lace=(1.-smoothstep(.05,.58,bands))*smoothstep(.18,.7,ripple.b+.23*tiny.r);
+    float surf=lace*.81+smoothstep(.47,.88,tiny.g*broad.b+.22*ripple.a)*(1.-smoothstep(.16,2.8,abs(shore)));
+    vec3 foam=mix(mix(vec3(.94,1.,.95),vec3(1.,.76,.52),uLight.x),vec3(.36,.59,.79),uLight.y);
+    water=mix(water,foam,clamp(surf,0.,.92));
+  }
   return water;
 }
 

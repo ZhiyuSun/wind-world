@@ -1,3 +1,4 @@
+import { garden, sleepingCat, curtains, roofTiles, trimWindows } from './lane.ts'
 import { harbour } from './harbour.ts'
 import { bakery, finishHouse, quayDetails, clothesline } from './street.ts'
 import { meadow } from './meadow.ts'
@@ -127,6 +128,20 @@ function settlement(town: boolean) {
     const [x, , z] = point(i, 9)
     const rock = pick([0x827876, 0xa5977d, 0xaaa38d, 0x827577, 0xb3a98d])
     crown(x, -0.68, z, 1 + rand() * 1.8, 1.36 + rand() * 2.14, rock, 6)
+    if (town && x > 0)
+      for (let k = 0; k < 5; k++) {
+        const r = 0.53 + 0.31 * Math.cos(k * 2.4 + i)
+        const a = ((i + (0.24 * k - 0.48)) * tau) / n
+        const u = Math.cos(a) * 31.4,
+          v = Math.sin(a) * 31.4
+        const tip: Point = [u + 0.16, r * 0.94, v + 0.12]
+        const edge = (j: number): Point => [
+          u + r * Math.cos((j * tau) / 7),
+          0.02 + 0.18 * Math.sin(i + j),
+          v + r * 0.81 * Math.sin((j * tau) / 7),
+        ]
+        for (let j = 0; j < 7; j++) tri(edge(j), edge(j + 1), tip, rock, 0.77 + 0.23 * Math.sin(j + 3))
+      }
     if (i % 3 === 0) crown(x * 1.09, -0.55, z * 1.09, 0.7 + rand(), 0.95 + rand(), rock, 6)
     const rim = (j: number, k: number): Point => {
       const [x, , z] = point(j, 9)
@@ -311,33 +326,36 @@ function settlement(town: boolean) {
         s === 1 ? 0.67 : 1.15,
       )
       box(end, eave - 0.16, z, 0.16, 0.19, d + 0.8, 0x843725)
-      for (let i = 0; i <= 16; i++) {
-        const line = a + ((b - a) * i) / 16
-        quad(
-          [x, ridge + 0.042, line],
-          [end, eave - 0.078, line],
-          [end, eave - 0.12, line + 0.074],
-          [x, ridge, line + 0.074],
-          i % 3 ? 0xff9256 : 0xf47840,
-          s === 1 ? 0.56 : 0.97,
-        )
-      }
+      if (town && z > 0) roofTiles(batch, x, z, w, d, eave, ridge, s)
+      else
+        for (let i = 0; i <= 16; i++) {
+          const line = a + ((b - a) * i) / 16
+          quad(
+            [x, ridge + 0.042, line],
+            [end, eave - 0.078, line],
+            [end, eave - 0.12, line + 0.074],
+            [x, ridge, line + 0.074],
+            i % 3 ? 0xff9256 : 0xf47840,
+            s === 1 ? 0.56 : 0.97,
+          )
+        }
       // Overhanging verge, gutters and rain pipe.
       beam([x, ridge, front + s * 0.37], [end, eave - 0.13, front + s * 0.37], 0.088, 0xf3804b)
       box(end - s * 0.25, eave - h * 0.51, front, 0.12, h, 0.12, 0x4b6467)
-      for (let i = 1; i < 7; i++) {
-        const u = i / 7
-        const dx = x + s * u * r,
-          dy = ridge + (eave - 0.12 - ridge) * u
-        quad(
-          [dx, dy + 0.016, a],
-          [dx, dy + 0.016, b],
-          [dx + s * 0.054, dy, b],
-          [dx + s * 0.054, dy, a],
-          0x992e1e,
-          s === 1 ? 0.5 : 0.85,
-        )
-      }
+      if (!town || z <= 0)
+        for (let i = 1; i < 7; i++) {
+          const u = i / 7
+          const dx = x + s * u * r,
+            dy = ridge + (eave - 0.12 - ridge) * u
+          quad(
+            [dx, dy + 0.016, a],
+            [dx, dy + 0.016, b],
+            [dx + s * 0.054, dy, b],
+            [dx + s * 0.054, dy, a],
+            0x992e1e,
+            s === 1 ? 0.5 : 0.85,
+          )
+        }
       {
         const f = front
         for (let level = 0; level < levels; level++) {
@@ -386,6 +404,7 @@ function settlement(town: boolean) {
     box(x, ridge + 0.01, z, 0.21, 0.22, d + 0.89, 0xf18348)
     box(x + w * 0.27, ridge - 0.37, z - 0.63, 0.62, 1.95, 0.68, wall)
     box(x + w * 0.27, ridge + 0.65, z - 0.63, 0.81, 0.2, 0.86, 0x96482e)
+    if (town && z > 0 && x !== 18) trimWindows(batch, x, y, doorZ, w, levels)
     if (town) finishHouse(batch, x, z, w, d, y, levels, shutter)
     if (levels > 1 && x > 0) {
       const span = w * 0.86
@@ -502,6 +521,7 @@ function settlement(town: boolean) {
       box(32.5 + i * 0.87, 1.91, 5.23, 0.79, 0.93, 0.83, 0x9d633f)
       box(32.5 + i * 0.87, 2.35, 5.23, 0.84, 0.09, 0.86, 0xedbb72)
     }
+    garden(batch, ground)
     bakery(batch, panes[0], ground)
     quayDetails(batch, panes[0], ground)
     for (const x of [-10, 3.5]) beam([x, 4, 18], [x, 10.42, 18], 0.075, iron)
@@ -555,6 +575,9 @@ function settlement(town: boolean) {
     house(9, 5.8, 6, 5, 1)
     house(-8, 9, 5, 5, 1)
   }
+  const kitten = town ? sleepingCat() : undefined
+  const lace = town ? curtains(ground(11.3, 8.3)) : undefined
+  if (kitten && lace) group.add(kitten.cat, lace.mesh)
   const port = town ? harbour(ground) : undefined
   if (port) group.add(port.group)
   const laundry = town ? clothesline(batch, ground) : undefined
@@ -615,7 +638,9 @@ function settlement(town: boolean) {
   return {
     group,
     update(t: number, lit: boolean, lamps: number, hour: number) {
-      lightStreet(lamps)
+      lightStreet(lamps, t)
+      kitten?.update(t)
+      lace?.update(t, swell(group.position.x + 11, group.position.z + 11, t))
       port?.update(t, hour, lamps)
       if (laundry) laundry.update(t, hour, swell(group.position.x + 11, group.position.z + 12, t))
       field.update(t)
