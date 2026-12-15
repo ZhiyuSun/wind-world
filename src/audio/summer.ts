@@ -2,7 +2,7 @@ import { barSeconds, preludeSeconds } from '../world/prelude.ts'
 
 // 把星期三折成飞机 · The first four pitches return in the high register
 // over the town, then the piano alone takes them home.
-const harmony = [
+export const harmony = [
   [43, 50, 59, 62, 69],
   [42, 50, 57, 62, 66],
   [40, 47, 55, 59, 66],
@@ -17,7 +17,7 @@ const harmony = [
   [43, 50, 59, 62, 67],
 ]
 // Eighth-note offsets, MIDI key and sounding length.
-const song = [
+export const song = [
   [
     [1, 62, 1],
     [2, 67, 1],
@@ -83,7 +83,7 @@ const song = [
 ]
 // The reply starts a register lower, leaving the first bar almost empty.
 // The high voice answers the old D–G–A–B phrase as the planes draw away.
-const reprise = [
+export const reprise = [
   [[3, 50, 2.5]],
   [
     [0, 55, 1.5],

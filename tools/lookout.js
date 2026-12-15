@@ -1,10 +1,7 @@
 import { createBay } from '../src/world/bay.ts'
 import { whaleView } from '../src/world/views.ts'
 import { locate, scenes, lengthSeconds, scoutFlight } from '../src/world/lookout.ts'
-import { preludeSeconds } from '../src/world/prelude.ts'
-import { renderSummer, scoreRate } from '../src/audio/summer.ts'
-import { landing } from '../src/audio/landing.ts'
-import { mixer } from '../src/audio/mix.ts'
+import { prepareLookout, soundtrack } from '../src/audio/lookoutPlayer.ts'
 
 const get = (id) => document.getElementById(id)
 const canvas = document.querySelector('canvas')
@@ -15,61 +12,6 @@ const panel = get('panel'),
   slider = get('time')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const stamp = (t) => '00:' + String(Math.floor(t)).padStart(2, '0')
-
-// Start both musical phrases on one audio clock. No synthesis or allocation
-// at the cut. The pilot's actual airspeed and altitude drive the wind.
-function soundtrack() {
-  const ctx = new AudioContext()
-  const master = ctx.createGain()
-  master.gain.value = 0
-  master.connect(ctx.destination)
-  const noise = ctx.createBuffer(2, ctx.sampleRate * 6, ctx.sampleRate)
-  for (let i = 0; i < 2; i++) {
-    const data = noise.getChannelData(i)
-    for (let j = 0; j < data.length; j++) data[j] = Math.random() * 2 - 1
-  }
-  const mix = mixer(ctx, master, noise)
-  const buffer = ctx.createBuffer(2, scoreRate * lengthSeconds, scoreRate)
-  for (const ending of [false, true]) {
-    const song = renderSummer(ending)
-    song.forEach((channel, i) =>
-      buffer.copyToChannel(channel, i, ending ? scoreRate * preludeSeconds : 0),
-    )
-  }
-  landing(buffer.getChannelData(0), buffer.getChannelData(1), scoreRate)
-  let source
-  let timer
-  return {
-    start(at) {
-      clearTimeout(timer)
-      source?.stop()
-      source = ctx.createBufferSource()
-      source.buffer = buffer
-      const gain = ctx.createGain()
-      gain.gain.setValueAtTime(0, ctx.currentTime)
-      gain.gain.linearRampToValueAtTime(0.605, ctx.currentTime + 0.035)
-      source.connect(gain).connect(master)
-      master.gain.setTargetAtTime(0.65, ctx.currentTime, 0.06)
-      source.start(0, at)
-      void ctx.resume().catch(() => {})
-    },
-    frame(time, pilot, key) {
-      if (key === 'dusk') mix.film(time - preludeSeconds, true)
-      else if (pilot.mode !== 'ready') mix.bay(pilot, false, false)
-      else mix.film(time % preludeSeconds, false)
-    },
-    stop() {
-      master.gain.setTargetAtTime(0, ctx.currentTime, 0.025)
-      source?.stop(ctx.currentTime + 0.15)
-      clearTimeout(timer)
-      timer = setTimeout(() => void ctx.suspend(), 200)
-    },
-    dispose() {
-      clearTimeout(timer)
-      void ctx.close()
-    },
-  }
-}
 
 async function init() {
   const sky = get('painting')
@@ -91,11 +33,34 @@ async function init() {
     epoch = 0,
     handle = 0,
     audio,
+    take,
     current = -1
   let scrubbing = false,
     resume = false,
     lost = false
-  const clock = () => Math.min(lengthSeconds, (performance.now() - epoch) / 1000)
+  // Keep pictures on the sample clock, including right after a slow frame.
+  // A browser can deny resume() or interrupt it indefinitely. If that happens
+  // let the silent cut continue from the last frame and leave M available.
+  function clock() {
+    const wall = performance.now()
+    if (audible && audio) {
+      const seconds = audio.time()
+      if (seconds !== undefined && (seconds > time || wall - epoch - time * 1000 < 750)) {
+        if (seconds > time) epoch = wall - seconds * 1000
+        return Math.min(lengthSeconds, seconds)
+      }
+      audible = false
+      audio.stop()
+      updateSound()
+      epoch = wall - time * 1000
+    }
+    return Math.min(lengthSeconds, (wall - epoch) / 1000)
+  }
+  function updateSound() {
+    sound.setAttribute('aria-pressed', String(audible))
+    sound.setAttribute('aria-label', audible ? '关闭原声' : '开启原声')
+    sound.querySelector('span').textContent = audible ? '原声' : '静音'
+  }
   function draw() {
     const { key, index, pilot, worldTime, film, hour, shot } = scout(time, reduced.matches)
     if (current !== index) {
@@ -107,7 +72,6 @@ async function init() {
     }
     bay.setHour(hour)
     bay.draw(worldTime, 0, pilot, true, film, undefined, shot)
-    if (running && audible) audio?.frame(time, pilot, key)
     get('now').textContent = stamp(time)
     slider.value = String(time)
     slider.style.setProperty('--progress', (time / lengthSeconds) * 100 + '%')
@@ -125,17 +89,16 @@ async function init() {
     running = run && time < lengthSeconds && !document.hidden && !lost
     if (running && audible) {
       try {
-        audio ??= soundtrack()
+        audio ??= soundtrack((take ??= prepareLookout()))
         audio.start(time)
       } catch (error) {
+        audio?.stop()
         console.warn('原声暂不可用', error)
         audible = false
       }
     } else audio?.stop()
     epoch = performance.now() - time * 1000
-    sound.setAttribute('aria-pressed', String(audible))
-    sound.setAttribute('aria-label', audible ? '关闭原声' : '开启原声')
-    sound.querySelector('span').textContent = audible ? '原声' : '静音'
+    updateSound()
     play.classList.toggle('playing', running)
     play.querySelector('span').textContent = running
       ? '暂停'
@@ -153,8 +116,9 @@ async function init() {
     else seek(time >= lengthSeconds ? 0 : time, true)
   }
   function mute() {
+    const at = running ? clock() : time
     audible = !audible
-    seek(running ? clock() : time, running)
+    seek(at, running)
   }
   function resize() {
     if (lost) return
@@ -241,6 +205,17 @@ async function init() {
   seek(time, false)
   notice.hidden = true
   sky.hidden = true
+  // Let the first frame paint before warming the take. If someone starts
+  // immediately, seek() prepares the same buffer synchronously instead.
+  window.requestIdleCallback?.(() => {
+    if (!take && !running && audible && !document.hidden && typeof AudioBuffer !== 'undefined') {
+      try {
+        take = prepareLookout()
+      } catch {
+        /* Fall back to on-demand preparation. */
+      }
+    }
+  })
 }
 init().catch((error) => {
   notice.textContent = '海湾没能打开，请在支持 WebGL 2 的浏览器中刷新重试。'

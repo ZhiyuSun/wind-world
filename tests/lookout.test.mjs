@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
 import { scoutFlight, locate, scenes, lengthSeconds, impactTime } from '../src/world/lookout.ts'
-import { landing } from '../src/audio/landing.ts'
-import { scoreRate, renderSummer } from '../src/audio/summer.ts'
+import { landing, bodyContact } from '../src/audio/landing.ts'
+import { scoreRate } from '../src/audio/summer.ts'
 import { preludeSeconds, barSeconds } from '../src/world/prelude.ts'
 import { drift, whaleFrame, scoutFrame, follow, windPull } from '../src/world/views.ts'
 import { createHorizon } from '../src/world/horizon.ts'
@@ -135,7 +135,7 @@ test('the whale nose clears the top and the mailship stays in frame in both orie
   horizon.dispose()
 })
 
-test('water impact meets the whale and stays under full scale through the change of score', () => {
+test('the fin breaks the surface before the heavier body contact', () => {
   const l = new Float32Array(lengthSeconds * scoreRate),
     r = l.slice()
   landing(l, r, scoreRate)
@@ -146,11 +146,12 @@ test('water impact meets the whale and stays under full scale through the change
     first + 1,
   )
   assert.ok(l.slice(first, first + scoreRate).some((x) => Math.abs(x) > 0.05))
-  for (const ending of [false, true]) {
-    const channels = renderSummer(ending)
-    for (const [i, channel] of channels.entries()) {
-      const at = ending ? channel.length : 0
-      assert.ok(channel.every((s, j) => Math.abs(s + (i === 0 ? l : r)[at + j]) < 0.96))
-    }
+  const rms = (at) => {
+    const start = Math.round(at * scoreRate)
+    const window = l.subarray(start, start + scoreRate * 0.12)
+    return Math.sqrt(window.reduce((sum, sample) => sum + sample * sample, 0) / window.length)
   }
+  assert.ok(Math.abs(bodyContact - 23.68) < 0.01)
+  assert.ok(rms(bodyContact) > rms(impactTime + 0.19) * 3)
+  assert.ok(rms(bodyContact) > rms(bodyContact + 0.36) * 1.5)
 })

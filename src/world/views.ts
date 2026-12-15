@@ -421,7 +421,9 @@ export function pierFrame(
 export function nightFrame(seconds: number, aspect: number, eye: Vector3, target: Vector3) {
   const n = MathUtils.clamp((1.46 - aspect) * 1.08, 0, 1)
   const { x, z } = harbourOrigin
-  const u = seconds / 4
+  // Let the beam enter before the dolly moves, then carry some speed into dawn.
+  const fraction = seconds / 4
+  const u = fraction * (0.48 + 0.52 * fraction)
   eye.set(x + 19 - 6 * u - 11 * n, 7.5 + 3.4 * u, z + 62 - 11 * u + 6 * n)
   target.set(x + 14 - 3 * u - 8 * n, 12.2 + 2.4 * u, z)
   return 37 + n * 15

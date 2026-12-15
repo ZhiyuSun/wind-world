@@ -75,11 +75,16 @@ export function scoutFlight() {
         worldTime = u
         break
       case 'sail':
-        film = worldTime = u * 1.45
+        // Carry the night push through the cut, then settle at the sail.
+        worldTime = u * 1.45
+        film = worldTime + 0.18 * u * (4 - u)
         hour = 6.85 + 0.14 * u
         break
       case 'bench':
-        film = worldTime = 6.22 + u * 1.43
+        // Ease the lens to a near stop for the ear twitch and the paper rustle.
+        // Keep the breeze, cat and shadows on their original clock.
+        worldTime = 6.22 + u * 1.43
+        film = worldTime + 0.079 * u * u * (4 - u)
         break
       case 'whale':
         worldTime = 16.2 + u
