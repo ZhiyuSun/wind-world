@@ -3,6 +3,8 @@ import { createJournal, pages, type RecordPage, type Page } from '../world/journ
 import type { Flight } from '../world/flight.ts'
 import { bookmark, bookmarks } from '../world/welcome.ts'
 import type { Letter } from '../world/letters.ts'
+import { isToy } from './toy.ts'
+import { textSubmission } from './inputSafety.ts'
 import './journal.css'
 
 function stamp(id: Page) {
@@ -26,6 +28,28 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     photo = byId<HTMLImageElement>('memory'),
     seal = byId('seal')
   const note = byId<HTMLTextAreaElement>('note')
+  const hosted = isToy()
+  const submission = textSubmission(dialog, note, byId('noteResult'), 'journal', signal)
+  const undo = byId('undoNote')
+  const putAway = byId('putAway')
+  function edited() {
+    return hosted && selected && note.value !== selected.note
+  }
+  function updateActions() {
+    undo.hidden = !edited()
+    putAway.textContent = edited() ? '保存并合上' : '合上手记'
+    byId('saved').hidden = !!edited()
+  }
+  function mayLeave() {
+    if (!edited()) return true
+    const message = byId('noteResult')
+    if (message.hidden) {
+      message.textContent = '请先保存手记或放弃修改。'
+      message.hidden = false
+    }
+    putAway.scrollIntoView({ block: 'nearest' })
+    return false
+  }
   const journal = createJournal({
     getItem: (k) => localStorage.getItem(k),
     setItem: (k, v) => localStorage.setItem(k, v),
@@ -74,8 +98,11 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     byId('revisit').hidden = !atPost && !atSill && selected?.id !== 'islet' && selected?.id !== 'chime'
     byId('revisit').classList.toggle('toTower', atSill || atPost)
     byId('revisit').textContent = atPost ? '看作文' : atSill ? '回灯塔' : islandAction
+    submission.reset()
+    byId('notePrivacy').hidden = !hosted || !selected
     note.hidden = !selected
     note.value = selected?.note ?? ''
+    updateActions()
     for (const [j, b] of Array.from(list.children).entries())
       b.setAttribute('aria-pressed', String(i === j))
     if (selected) list.children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -93,7 +120,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
       ...entries.map(({ id }, i) => {
         const b = document.createElement('button')
         b.innerHTML = stamp(id) + '<span>' + pages[id][0] + '</span>'
-        b.onclick = () => select(i)
+        b.onclick = () => { if (mayLeave()) select(i) }
         return b
       }),
     )
@@ -107,6 +134,7 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     'input',
     () => {
       if (!selected) return
+      if (hosted) return updateActions()
       selected.note = note.value
       journal.save(selected)
       status()
@@ -119,11 +147,12 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
       if (e.target === note || e.altKey || e.metaKey || e.ctrlKey) return
       if (e.code === 'KeyJ') {
         e.preventDefault()
-        dialog.close()
+        if (mayLeave()) dialog.close()
         return
       }
       if (!selected || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) return
       e.preventDefault()
+      if (!mayLeave()) return
       const delta = ['ArrowRight', 'ArrowDown'].includes(e.code) ? 1 : -1
       const i = (entries.indexOf(selected) + entries.length + delta) % entries.length
       select(i)
@@ -131,10 +160,32 @@ export function journalUI(canvas: HTMLCanvasElement, signal: AbortSignal) {
     },
     { signal },
   )
-  for (const id of ['closeBook', 'putAway'])
-    byId(id).addEventListener('click', () => dialog.close(), { signal })
+  undo.addEventListener('click', () => {
+    submission.reset()
+    note.value = selected?.note ?? ''
+    updateActions()
+  }, { signal })
+  putAway.addEventListener('click', async () => {
+    const page = selected
+    if (page && edited()) {
+      const text = note.value.trim() ? note.value : ''
+      if (!(await submission.approve(text)) || page !== selected) return
+      page.note = text
+      journal.save(page)
+      note.value = text
+      updateActions()
+      status()
+      if (journal.pending.has(page.id)) return
+    }
+    dialog.close()
+  }, { signal })
+  byId('closeBook').addEventListener('click', () => { if (mayLeave()) dialog.close() }, { signal })
+  dialog.addEventListener('cancel', (event) => {
+    if (!mayLeave()) event.preventDefault()
+  }, { signal })
   return {
     dialog,
+    mayLeave,
     open,
     departed: () => journal.records.has('departure'),
     unfolded: () => journal.records.has('wednesday'),

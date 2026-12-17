@@ -2,7 +2,7 @@ import { barSeconds } from '../world/prelude.ts'
 
 // The paper plane takes the first bar of the score with it. The reply
 // descends and settles on G, one octave below the last shot.
-const phrases = {
+export const phrases = {
   takeoff: [
     [0, 62],
     [1, 67],

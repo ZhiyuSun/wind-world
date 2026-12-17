@@ -1,0 +1,66 @@
+/* Reserve room for both native pills even when preview reports zero insets.
+   Keep the horizon and flight projection full bleed. Insets are CSS pixels. */
+#world.toy-mobile {
+  --toy-bar: max(52px + env(safe-area-inset-top, 0px), var(--toy-top, 0px) + 8px);
+  --toy-row: 56px;
+  --toy-foot: max(env(safe-area-inset-bottom, 0px), var(--toy-bottom, 0px) + 8px);
+  --toy-start: max(var(--gutter), env(safe-area-inset-left, 0px) + 6px, var(--toy-left, 0px) + 6px);
+  --toy-end: max(var(--gutter), env(safe-area-inset-right, 0px) + 6px, var(--toy-right, 0px) + 6px);
+}
+@media (orientation: portrait) {
+  #world.toy-mobile {
+    --toy-bar: max(108px, env(safe-area-inset-top, 0px) + 52px, var(--toy-top, 0px) + 8px);
+  }
+}
+@media (max-width: 680px), (max-height: 475px) {
+  #world.toy-mobile { --toy-row: 48px; }
+}
+.toy-mobile header.hud { top: var(--toy-bar); }
+.toy-mobile .hud {
+  left: var(--toy-start);
+  right: var(--toy-end);
+}
+.toy-mobile :is(#story, #keeper) { top: calc(var(--toy-bar) + var(--toy-row)); }
+.toy-mobile #story { left: var(--toy-start); }
+.toy-mobile #keeper { right: var(--toy-end); }
+.toy-mobile #sound[aria-pressed='true'] {
+  background: #fff2d5;
+  color: #153956;
+}
+.toy-mobile #hours {
+  max-height: calc(100dvh - var(--toy-bar) - var(--toy-row) - var(--toy-foot) - 8px);
+  overflow-y: auto;
+}
+.toy-mobile #notice {
+  top: max(16%, var(--toy-bar) + var(--toy-row) + 48px);
+}
+.toy-mobile #handoff { top: max(23%, var(--toy-bar) + var(--toy-row)); }
+#world.toy-mobile dialog {
+  top: var(--toy-bar);
+  bottom: var(--toy-foot);
+  max-height: min(92dvh, 100dvh - var(--toy-bar) - var(--toy-foot) - 8px);
+}
+.toy-mobile .filmBar {
+  right: var(--toy-end);
+  bottom: max(12px, var(--toy-foot));
+}
+
+.toy-mobile.showing #notice:not(:empty) {
+  visibility: visible;
+  opacity: 1;
+  z-index: 6;
+}
+
+.toy-mobile #full.orientation {
+  width: 55px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #ffebbd;
+  border-color: #ffe1aaab;
+  background: #0a355b99;
+}
+.toy-mobile #full.orientation:disabled { opacity: 0.65; }
+@media (max-width: 385px) {
+  .toy-mobile #full.orientation { width: 48px; }
+}

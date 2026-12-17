@@ -359,3 +359,23 @@
   letter-spacing: 0.05em;
   text-wrap: balance;
 }
+
+.safetyInfo, .safetyResult {
+  font: 12px/1.6 system-ui;
+  margin-block: 6px;
+  color: #526356;
+}
+.safetyResult {
+  color: #953726;
+}
+#undoNote, #postcard #undoReply {
+  font: 13px/1.6 system-ui;
+  background: transparent;
+  color: #834430;
+  padding: 9px 3px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  margin: 0;
+}
+#bookFoot { flex-wrap: wrap; }
+#bookFoot #saved { flex: 1; }

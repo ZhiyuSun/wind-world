@@ -1,3 +1,4 @@
+import { toyMedia } from './media.ts'
 import type { Flight } from '../world/flight.ts'
 import { mixer } from './mix.ts'
 import { paperPhrase } from './phrase.ts'
@@ -5,8 +6,18 @@ import { summerPlayer } from './summer.ts'
 import { kitchen } from './kitchen.ts'
 import { createEvening } from './evening.ts'
 // The engine is allocated only in response to a user gesture.
-function buildSurf() {
-  const ctx = new AudioContext()
+function buildSurf(mobileToy: boolean) {
+  if (mobileToy) {
+    // Use media playback when supported; hosts may not expose a writable session.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    try {
+      if (session?.type === 'auto') session.type = 'playback'
+    } catch { /* Web Audio still works without the optional session API. */ }
+  }
+  const Audio = window.AudioContext ?? (window as Window & {
+    webkitAudioContext?: typeof AudioContext
+  }).webkitAudioContext ?? AudioContext
+  const ctx = new Audio()
   const master = ctx.createGain()
   master.gain.value = 0
   master.connect(ctx.destination)
@@ -28,21 +39,69 @@ function buildSurf() {
   }
 }
 
-export function createSound() {
+export function createSound(mobileToy = false, report?: (why: string) => void) {
   let surf: ReturnType<typeof buildSurf> | undefined
   let enabled = false
   let screening = false
   let audibleFilm = false
   let suspendTimer = 0
   let quietUntil = 0
-  async function sync() {
+  let revision = 0
+  const wantsAudio = () => (screening ? audibleFilm : enabled) && !document.hidden
+  let filmOffset = 0
+  let endingFilm = false
+  let media: ReturnType<typeof toyMedia> | undefined
+  const base = mobileToy && document.documentElement?.dataset.toyMedia
+  if (base) {
+    const audio = document.createElement('audio')
+    audio.hidden = true
+    document.body.append(audio)
+    media = toyMedia(audio, base, (why) => {
+      media?.dispose()
+      media = undefined
+      if (wantsAudio() && screening) surf?.summer.play(filmOffset, endingFilm)
+      report?.(why)
+    })
+  }
+  function prepare() {
+    try {
+      surf ??= buildSurf(mobileToy)
+    } catch (error) {
+      if (!media) throw error
+    }
+  }
+  async function syncContext() {
     if (!surf) return
     const { ctx, master } = surf
     window.clearTimeout(suspendTimer)
-    const audible = (screening ? audibleFilm : enabled) && !document.hidden
+    const audible = wantsAudio()
     master.gain.setTargetAtTime(audible ? 0.65 : 0, ctx.currentTime, 0.11)
-    if (audible) await ctx.resume()
-    else suspendTimer = window.setTimeout(() => void ctx.suspend(), 560)
+    if (!audible) {
+      suspendTimer = window.setTimeout(() => void ctx.suspend().catch(() => {}), 560)
+      return
+    }
+    // resume() can stay pending indefinitely when the host blocks playback.
+    let timeout = 0
+    try {
+      await Promise.race([
+        ctx.resume(),
+        new Promise<never>((_, reject) => {
+          timeout = window.setTimeout(() => reject(new Error('Audio resume timeout')), 2000)
+        }),
+      ])
+      if (ctx.state && ctx.state !== 'running') throw new Error('Audio interrupted')
+    } finally {
+      window.clearTimeout(timeout)
+    }
+  }
+  async function sync(takeoff = false) {
+    if (!media) return syncContext()
+    if (!wantsAudio()) media.stop()
+    else if (screening) media.play(endingFilm ? 'ending' : 'prelude', filmOffset)
+    else if (takeoff) media.play('takeoff', 0)
+    else media.play(media.track === 'takeoff' ? 'takeoff' : 'bay')
+    // A blocked effects context must not stop the media player.
+    await syncContext().catch(() => {})
   }
   return {
     // A user explicitly requests sound for this screening. Restore the
@@ -50,7 +109,10 @@ export function createSound() {
     film(offset: number, playing: boolean, audible: boolean, ending = false) {
       screening = offset >= 0
       audibleFilm = audible
-      if (screening && audible) surf ??= buildSurf()
+      filmOffset = offset
+      endingFilm = ending
+      if (screening && audible) prepare()
+      void sync().catch(() => {})
       if (!surf) return
       if (screening) {
         surf.phrase.release()
@@ -59,19 +121,33 @@ export function createSound() {
         // Leave a breath of surf before the dusk accompaniment can return.
         quietUntil = surf.ctx.currentTime + 1.8
       }
-      if (screening && playing && audible) surf.summer.play(offset, ending)
+      if (!media && screening && playing && audible) surf.summer.play(offset, ending)
       else surf.summer.stop(!screening && enabled)
-      void sync().catch(() => {})
     },
-    async toggle() {
-      surf ??= buildSurf()
+    async toggle(takeoff = false) {
+      prepare()
+      const change = ++revision
       enabled = !enabled
-      if (!enabled) surf.phrase.release()
-      await sync()
+      if (!enabled) surf?.phrase.release()
+      try {
+        await sync(takeoff)
+      } catch (error) {
+        if (change === revision && !screening && !document.hidden) {
+          enabled = false
+          await sync()
+          throw error
+        }
+      }
       return enabled
+    },
+    retry() {
+      if (!wantsAudio()) return
+      if (media?.paused) void sync().catch(() => {})
+      else if (surf && surf.ctx.state !== 'running') void syncContext().catch(() => {})
     },
     sync,
     filmFrame(t: number, ending: boolean) {
+      filmOffset = t
       if (screening && audibleFilm) surf?.mix.film(t, ending)
     },
     bay(flight: Flight, reading: boolean, paused: boolean, hour: number) {
@@ -79,11 +155,13 @@ export function createSound() {
       surf.mix.bay(flight, reading, paused)
       if (!reading && !paused) surf.evening(hour, quietUntil)
     },
-    phrase(kind: 'takeoff' | 'reply') {
-      if (!surf || !enabled || screening || document.hidden) return
+    phrase(kind: 'takeoff' | 'reply', starting = false) {
+      if (!enabled || screening || document.hidden) return
+      if (kind === 'takeoff' && media && !starting) media.play('takeoff', 0)
+      if (!surf) return
       quietUntil = surf.ctx.currentTime + 2.8
       surf.evening(0)
-      surf.phrase.play(kind)
+      if (kind !== 'takeoff' || !media) surf.phrase.play(kind)
     },
     bakery(dt: number, near: number) {
       if (enabled && !screening && !document.hidden) surf?.kitchen(dt, near)
@@ -195,6 +273,7 @@ export function createSound() {
     },
     dispose() {
       window.clearTimeout(suspendTimer)
+      media?.dispose()
       void surf?.ctx.close()
     },
   }

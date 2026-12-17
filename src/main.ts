@@ -45,6 +45,9 @@ import { journalUI } from './ui/journal.ts'
 import { bayHint, bookmark, sightseeing, welcomeFlight } from './world/welcome.ts'
 import './ui/welcome.css'
 import { pilotInput } from './ui/pilot.ts'
+import { toyLayout, isToy } from './ui/toy.ts'
+import { textSubmission } from './ui/inputSafety.ts'
+import './ui/toy.css'
 import { createSound } from './audio/surf.ts'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -54,12 +57,31 @@ const painting = get<HTMLImageElement>('painting')
 const postcard = get<HTMLDialogElement>('postcard')
 const locationView = new URLSearchParams(location.search).get('view')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const sound = createSound()
+const events = new AbortController()
+const on = events.signal
+const screenButton = get<HTMLButtonElement>('full')
+screenButton.hidden = !document.fullscreenEnabled
+let toggleOrientation: (() => void) | undefined
+const mobileToy = toyLayout(world, on, {
+  notice,
+  render(wide, busy, toggle) {
+    toggleOrientation = toggle
+    screenButton.hidden = false
+    screenButton.disabled = busy
+    screenButton.classList.add('orientation')
+    screenButton.textContent = wide ? '竖屏' : '横屏'
+    screenButton.setAttribute('aria-busy', String(busy))
+    button('full', wide, wide ? '返回竖屏' : '横屏飞行', 'F')
+  },
+})
+const sound = createSound(mobileToy, (why) => {
+  notice('媒体播放失败（' + why + '），已切回网页音效')
+})
+let soundChosen = false
+let filmMuted = false
 const film = cinema(sound.film, request)
 const flight = createFlight()
 const pilot = pilotInput(get('stick'))
-const events = new AbortController()
-const on = events.signal
 const flying = () => flight.mode !== 'ready'
 const journal = journalUI(canvas, on)
 const story = unsentUI()
@@ -150,6 +172,9 @@ const letterKey = 'wind-world.bay.letter.v2'
 const reply = get<HTMLTextAreaElement>('reply')
 const replyBox = get<HTMLDetailsElement>('replyBox')
 const jumpReply = get('jumpReply')
+const hosted = isToy()
+const replySubmission = textSubmission(postcard, reply, get('replyResult'), 'reply', on)
+const undoReply = get('undoReply')
 function checkReplyPosition() {
   if (!postcard.open) return
   jumpReply.hidden = true
@@ -182,6 +207,7 @@ function updatePaper() {
   bay?.showSquares(journal.unfolded())
 }
 function updateReply() {
+  undoReply.hidden = !hosted || !letter || reply.value.trim() === letter.reply
   const canReturn = !!reply.value.trim() || (!!letter && !letter.reply && !!previousPage(letter))
   get('toPost').hidden = !canReturn
   get('putLetter').textContent = canReturn && flying() ? '收好，继续飞' : '收好这封信'
@@ -371,6 +397,8 @@ function readLetter(atReply = false) {
     )
   }
   reply.value = letter?.reply ?? ''
+  replySubmission.reset()
+  get('replyPrivacy').hidden = !hosted || !letter
   replyBox.hidden = !letter
   replyBox.open = !!letter
   get('legacyHint').hidden = !!letter
@@ -815,7 +843,10 @@ function launch(withBoat = false) {
   last = 0
   refreshPause()
   refreshFlight()
-  sound.phrase('takeoff')
+  // Start playback in this tap, without waiting on the SDK.
+  const starting = mobileToy && !soundChosen && !filmMuted
+  if (starting) void toggleSound(true)
+  sound.phrase('takeoff', starting)
   request()
 }
 function back() {
@@ -833,6 +864,10 @@ function back() {
 }
 
 async function full() {
+  if (toggleOrientation) {
+    clearControls()
+    return toggleOrientation()
+  }
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await world.requestFullscreen()
@@ -856,7 +891,10 @@ const actions: Record<string, () => void> = {
   summer: startFilm,
   ending: startEnding,
   holdFilm: film.hold,
-  muteFilm: film.mute,
+  muteFilm() {
+    film.mute()
+    filmMuted = get('muteFilm').getAttribute('aria-pressed') === 'true'
+  },
   leaveFilm: () => finishFilm(),
   flyNow: () => finishFilm('fly'),
   launch: () => launch(),
@@ -889,6 +927,7 @@ const actions: Record<string, () => void> = {
     last = 0
   },
   bookLetter() {
+    if (!journal.mayLeave()) return
     const stage = bookmark(letter, journal.unfolded())
     if (!stage) return
     journal.dialog.close()
@@ -896,6 +935,7 @@ const actions: Record<string, () => void> = {
     else openEssay(stage === 'back')
   },
   revisit() {
+    if (!journal.mayLeave()) return
     if (journal.atPost()) {
       journal.dialog.close()
       if (letter && previousPage(letter)) openEssay()
@@ -1008,18 +1048,26 @@ const actions: Record<string, () => void> = {
   prev: () => updateShot(-1),
   next: () => updateShot(1),
   home: () => updateShot(0),
-  async sound() {
-    try {
-      const active = await sound.toggle()
-      button('sound', active, active ? '关闭声音' : '开启声音', 'M')
-      if (active) sound.bay(flight, reading(), paused, time.clock.hour)
-    } catch {
-      notice('暂时无法播放声音')
-    }
-  },
+  sound: () => void toggleSound(false),
+}
+async function toggleSound(takeoff: boolean) {
+  soundChosen = true
+  try {
+    const active = await sound.toggle(takeoff)
+    button('sound', active, active ? '关闭声音' : '开启声音', 'M')
+    if (active) sound.bay(flight, reading(), paused, time.clock.hour)
+  } catch {
+    button('sound', false, '开启声音', 'M')
+    notice('声音未开启，请轻点喇叭重试')
+  }
 }
 
 function controls() {
+  // Some WebViews require a fresh gesture after switching apps or locking the screen.
+  window.addEventListener('pointerup', (event) => {
+    if (event.target instanceof Element && event.target.closest('#sound, #muteFilm')) return
+    sound.retry()
+  }, { signal: on, capture: true })
   for (const [id, fn] of Object.entries(actions))
     get(id).addEventListener(
       'click',
@@ -1038,29 +1086,37 @@ function controls() {
     },
     { signal: on },
   )
+  undoReply.addEventListener('click', () => {
+    replySubmission.reset()
+    reply.value = letter?.reply ?? ''
+    updateReply()
+  }, { signal: on })
   reply.addEventListener('input', updateReply, { signal: on })
   get('mailForm').addEventListener(
     'submit',
-    (event) => {
+    async (event) => {
       if (!letter) return
+      event.preventDefault()
       const saved = letter.reply
+      const text = reply.value.trim().slice(0, 60)
+      const toPost = event.submitter === get('toPost')
+      if (hosted && text !== saved && !(await replySubmission.approve(text))) return
       syncLetter()
-      if (reply.value.trim() !== saved && letter) {
-        letter = withReply(letter, reply.value, journal.answered())
+      if (text !== saved && letter) {
+        letter = withReply(letter, text, journal.answered())
         storeLetter()
         updatePaper()
         if (letter.reply) sound.phrase('reply')
-        if (letter.reply && !flying() && shot === 0 && event.submitter !== get('toPost'))
+        if (letter.reply && !flying() && shot === 0 && !toPost)
           bay?.liftWing(elapsed)
       }
-      if (event.submitter === get('toPost')) {
-        event.preventDefault()
-        postcard.close()
+      postcard.close()
+      if (toPost) {
         returnToPost()
         bay?.liftWing(elapsed)
         sound.paper()
         notice(temporaryLetter ? '回信仅本次有效。点红纸飞机展开作文。' : '点一下红纸飞机，展开作文。')
-      } else if (!temporaryLetter && reply.value.trim() && reply.value.trim() !== saved)
+      } else if (!temporaryLetter && text && text !== saved)
         notice('回信收好了。打开手记，就能展开作文。')
     },
     { signal: on },
@@ -1093,10 +1149,10 @@ function controls() {
       { signal: on },
     )
   }
-  if (!document.fullscreenEnabled) get('full').hidden = true
   document.addEventListener(
     'fullscreenchange',
     () => {
+      if (toggleOrientation) return
       const enabled = !!document.fullscreenElement
       button('full', enabled, enabled ? '退出全屏' : '全屏', 'F')
     },
@@ -1138,7 +1194,7 @@ function controls() {
         if (e.code === 'Escape') finishFilm()
         else if (e.code === 'Enter') finishFilm('fly')
         else if (e.code === 'Space') film.hold()
-        else if (e.code === 'KeyM') film.mute()
+        else if (e.code === 'KeyM') actions.muteFilm()
         else return
         e.preventDefault()
         return
@@ -1299,6 +1355,7 @@ function controls() {
   window.addEventListener(
     'resize',
     () => {
+      if (mobileToy) clearControls()
       checkReplyPosition()
       bay?.resize()
       move()
@@ -1309,7 +1366,7 @@ function controls() {
     'visibilitychange',
     () => {
       if (film.active) film.sync()
-      else void sound.sync()
+      else void sound.sync().catch(() => notice('轻点画面恢复声音'))
       clearControls()
       last = 0
       if (!document.hidden) request()

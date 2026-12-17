@@ -7,3 +7,7 @@ dist/
 .env.*
 !.env.example
 *.tsbuildinfo
+
+# Local creative notes and private handoffs
+/memory/
+WindWorld-Handoff*.md

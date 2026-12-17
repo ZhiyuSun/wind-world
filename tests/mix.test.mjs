@@ -209,3 +209,43 @@ test('ambient mute, hidden tab, paused film and early exit respect separate soun
   assert.equal(built, 1)
   sound.dispose()
 })
+
+test('blocked sound can be enabled on the next tap, interruptions retry only while audible', async (t) => {
+  const { ctx } = graph()
+  let attempts = 0
+  ctx.state = 'suspended'
+  ctx.resume = async () => {
+    if (++attempts === 1) throw new Error('blocked')
+    ctx.state = 'running'
+  }
+  const doc = { hidden: false }
+  const session = { type: 'auto' }
+  for (const [name, value] of Object.entries({
+    window: { setTimeout, clearTimeout, AudioContext: class { constructor() { return ctx } } },
+    navigator: { audioSession: session },
+    document: doc,
+  })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, name, old)
+      else delete globalThis[name]
+    })
+  }
+  const sound = createSound(true)
+  await assert.rejects(sound.toggle(), /blocked/)
+  assert.equal(await sound.toggle(), true)
+  assert.equal(session.type, 'playback')
+  ctx.state = 'interrupted'
+  doc.hidden = true
+  sound.retry()
+  assert.equal(attempts, 2)
+  doc.hidden = false
+  sound.retry()
+  assert.equal(ctx.state, 'running')
+  assert.equal(await sound.toggle(), false)
+  ctx.state = 'suspended'
+  sound.retry()
+  assert.equal(attempts, 3)
+  sound.dispose()
+})

@@ -301,13 +301,18 @@
             <p id="caption"></p>
             <textarea
               id="note"
+              aria-describedby="notePrivacy noteResult"
               rows="2"
               maxlength="80"
               aria-label="写下此刻的心情"
               placeholder="想在这一页写点什么？"
             ></textarea>
+            <div id="notePrivacy" class="safetyInfo" hidden>保存时文字会送至 B 站检测。手记存档留在本机。</div>
+            <div id="noteResult" class="safetyResult" role="status" hidden></div>
             <div id="bookFoot">
-              <span id="saved" role="status"></span><button id="putAway">合上手记</button>
+              <span id="saved" role="status"></span>
+              <button id="undoNote" hidden>放弃修改</button>
+              <button id="putAway">合上手记</button>
             </div>
           </article>
           <button id="closeBook" aria-label="关闭手记" title="关闭手记 · Esc">
@@ -342,12 +347,16 @@
             <textarea
               rows="2"
               id="reply"
+              aria-describedby="privacy replyPrivacy replyResult"
               maxlength="60"
               aria-label="给小时候的我回一句"
               placeholder="我想告诉你……"
             ></textarea>
             <div id="privacy">写下的话会贴在作文背面。只在本机保留最近一句。</div>
           </details>
+          <div id="replyPrivacy" class="safetyInfo" hidden>收好时，新写的文字会送至 B 站检测。</div>
+          <div id="replyResult" class="safetyResult" role="status" hidden></div>
+          <button type="button" id="undoReply" hidden>放弃修改</button>
           <p id="legacyHint" hidden>这是最初的来信。起飞后点「去收信」，就能收到一封可以回复的新信。</p>
           <div class="mailButtons">
             <button id="putLetter" value="keep">收好这封信</button>
